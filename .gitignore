@@ -30,3 +30,7 @@ Thumbs.db
 
 # Real open datasets downloaded for training/checks (never commit)
 external/
+
+# Extra Python environments (GPU, scan alignment)
+.venv-gpu/
+.venv-ants/

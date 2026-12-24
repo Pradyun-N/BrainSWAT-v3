@@ -1117,7 +1117,7 @@ function answerCard(pred, area) {
       <div class="tile"><div class="k">Can the other side help?</div><div class="v">${light(ch, 0.7, 0.4)}${Math.round(ch * 100)}%</div></div>
       <div class="tile"><div class="k">Best practice</div><div class="v s">${esc(modeName(pred.best.mode))}</div></div>
       <div class="tile"><div class="k">Stimulate here</div><div class="v s">${stim}</div></div></div>
-      <div class="say">The ${healthySide} side ${ch >= 0.7 ? 'can likely' : ch >= 0.4 ? 'may' : 'is unlikely to'} help ${esc(area)} get back to ${Math.round(M.care.goal * 100)}%.</div>`;
+      <div class="say">The ${healthySide} side ${ch >= 0.7 ? 'can likely' : ch >= 0.4 ? 'may' : 'is unlikely to'} help keep ${esc(area)}'s function (at least ${Math.round(M.care.goal * 100)}% of normal). Simulation, not a cure.</div>`;
   }
   const keys = condKeys(), first = keys[0] && D.conditions[keys[0]], split = D.conditions.split;
   if (first && split && first.measures && split.measures && keys[0] !== 'split') {   // other diseases: what the simulation says
@@ -1125,7 +1125,7 @@ function answerCard(pred, area) {
     const helpers = (M.care.helpers || []).slice(0, 2).map(x => esc(shortArea(x.area))).join('<br>') || '–';
     return `<div class="tiles">
       <div class="tile"><div class="k">Help from the other side</div><div class="v">${light(pts, 5, 1)}${pts >= 0 ? '+' : ''}${pts.toFixed(0)} pts</div></div>
-      <div class="tile"><div class="k">Function at the end</div><div class="v">${P100(first.measures.final_function)}</div></div>
+      <div class="tile"><div class="k">Function kept</div><div class="v">${P100(first.measures.final_function)}</div></div>
       <div class="tile"><div class="k">Help comes from</div><div class="v s">${helpers}</div></div></div>
       <div class="say">${pts >= 5 ? 'The other side keeps a lot of function going.' : pts >= 1 ? 'The other side helps a little.' : 'The other side adds almost nothing here.'}</div>
       <div class="m">Simulation only: the AI is not trained on this disease. Compared with the ${gl('split brain', 'split')}.</div>`;
@@ -1137,8 +1137,8 @@ function raceCard() {
   if (!rows.length) return '';
   const wk = rows.map(k => D.conditions[k].measures.weeks_to_goal).filter(w => w != null), maxW = Math.max(4, ...wk);
   // a disease that keeps getting worse (spreading, seizures) is judged by where function ends, not by weeks
-  const kind = (disease().engine || {}).type, byEnd = kind === 'spreading' || kind === 'epilepsy';
-  let h = `<div class="sec"><h4>${byEnd ? 'Result: function at the end' : `Result: weeks to ${Math.round(M.care.goal * 100)}%`}</h4><div class="race">`;
+  const kind = (disease().engine || {}).type, byEnd = M.care.retain || kind === 'spreading' || kind === 'epilepsy';
+  let h = `<div class="sec"><h4>${byEnd ? 'Result: function kept at the end' : `Result: weeks to ${Math.round(M.care.goal * 100)}%`}</h4><div class="race">`;
   for (const k of rows) {
     const m = D.conditions[k].measures, w = m.weeks_to_goal;
     const lab = condLabel(k).replace(/^AI plan: .*/, 'AI plan').replace(/ \(control\)/, '');
@@ -1150,7 +1150,7 @@ function raceCard() {
   h += `</div>`;
   const pred = M.care.prediction || {}, rec = D.conditions.recommended;
   if (pred.best && rec && rec.measures) {
-    const said = pred.best.chance >= 0.5, did = rec.measures.weeks_to_goal != null;
+    const said = pred.best.chance >= 0.5, did = M.care.retain ? rec.measures.final_function >= M.care.goal : rec.measures.weeks_to_goal != null;
     h += `<div class="${said === did ? 'ok' : 'bad'}">${said === did ? '✔ AI was right' : '✖ AI was wrong'}</div>`;
   }
   h += extraLine();
@@ -1204,11 +1204,11 @@ function riskCard() {
 const BADGE = { approved: 'FDA approved', trials: 'in trials', model: 'model idea', standard: 'standard care', control: 'control' };
 function optionsCard() {
   const O = AI.options; if (!O) return '';
-  const opts = O.options, best = opts.find(o => !o.control);
+  const keep = M.care.retain, opts = keep ? O.options.slice().sort((a, b) => b.final - a.final) : O.options, best = opts.find(o => !o.control);
   const maxW = Math.max(4, ...opts.map(o => o.weeks || 0));
-  let h = `<div class="sec"><h4>All options, fastest first</h4><div class="say">Fastest: <b>${esc(best.name)}</b> (${weeksTxt(best.weeks)}).</div><div class="race">`;
+  let h = `<div class="sec"><h4>All options, ${keep ? 'most function kept' : 'fastest'} first</h4><div class="say">${keep ? 'Keeps the most' : 'Fastest'}: <b>${esc(best.name)}</b> (${keep ? P100(best.final) : weeksTxt(best.weeks)}).</div><div class="race">`;
   for (const o of opts) h += `<span class="nm" title="${esc(o.basis)}">${esc(o.name.replace(/ \(.*\)/, ''))}<span class="badge b-${o.status}">${BADGE[o.status] || o.status}</span></span>` +
-    `<div class="bar"><i class="w" style="width:${o.weeks == null ? 0 : Math.round(100 * (1 - (o.weeks - 1) / maxW))}%"></i></div><span>${weeksTxt(o.weeks)}</span>`;
+    `<div class="bar"><i class="w" style="width:${keep ? Math.round(100 * Math.min(1, o.final)) : o.weeks == null ? 0 : Math.round(100 * (1 - (o.weeks - 1) / maxW))}%"></i></div><span>${keep ? P100(o.final) : weeksTxt(o.weeks)}</span>`;
   h += `</div>`;
   const dz = O.dose || {};
   if (dz.area) h += `<div class="say">How much: excite <b>${esc(dz.area)}</b> at <b>${dz.suggested ?? '–'}</b> (smallest dose that works).</div>`;
@@ -1288,7 +1288,7 @@ function controls(area) {
     <span class="n">2</span><span>${esc(sevS.label)} <input type="range" id="ai-sev" min="${sevS.min}" max="${sevS.max}" step="${sevS.step}" value="${AI.severity}"><span> ${Math.round(AI.severity * 100)}%</span></span>
     ${sliders.map(s => `<span></span><span>${esc(s.label)} <input type="range" data-ov="${esc(s.key)}" min="${s.min}" max="${s.max}" step="${s.step}" value="${AI.overrides[s.key] ?? s.min}"><span class="m"> ${AI.overrides[s.key] ?? 'default'}</span></span>`).join('')}
     <span class="n">3</span><span><button class="go" id="ai-sim">Simulate</button>${isAI() ? ' <button id="ai-predict">Ask the AI</button>' : ''}</span></div>
-    <div class="acts"><button data-act="risk" title="Chance each area is reached next">Spread risk</button><button data-act="options" title="Every therapy, fastest first, with a dose">All options</button><button data-act="healthy" title="Bridge Builder, Mirror Drive, Help-or-Hinder, Hand-off">Healthy side helps</button></div>
+    <div class="acts"><button data-act="risk" title="Chance each area is reached next">Spread risk</button><button data-act="options" title="Every option compared, with a dose">All options</button><button data-act="healthy" title="Bridge Builder, Mirror Drive, Help-or-Hinder, Hand-off">Healthy side helps</button></div>
     <details><summary>More settings ▸</summary><div class="ctl"><span>Start day</span><input type="number" min="1" max="100" value="${AI.startDay}" id="ai-day" style="width:70px">
       ${isAI() ? `<span>Preset</span><select id="ai-preset"><option value="">(the clicked area)</option><option value="left_6d_stroke">Motor stroke (left 6d)</option>
       <option value="left_broca_stroke">Language stroke (left Broca)</option><option value="right_ffc_tumor">Tumour (right face area)</option></select>` : ''}</div></details></div>`;

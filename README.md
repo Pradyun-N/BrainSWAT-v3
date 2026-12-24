@@ -71,6 +71,9 @@ TwoHemisphereBrainModel2/
                               #   how_it_works.md (plain-language guide), novelty.md
 ```
 
+**What it does not claim:** the model estimates how much function is *kept* after damage and how much of that the other
+hemisphere supports. It does not heal or cure anything. Simulated tissue repair is off by default (`configs/retain.yaml`).
+
 ## Getting started (Windows / PowerShell)
 
 **On a new laptop:** `powershell -ExecutionPolicy Bypass -File scripts\setup_new_laptop.ps1` does every step below

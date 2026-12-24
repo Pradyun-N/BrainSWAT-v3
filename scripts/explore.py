@@ -210,6 +210,8 @@ def main() -> None:
     parser.add_argument("--booth", action="store_true", help="large fonts for a science-fair booth")
     parser.add_argument("--disorder-mode", action="store_true", help="the original spreading-disorder explorer")
     parser.add_argument("--care", default=str(ROOT / "configs" / "care.yaml"))
+    parser.add_argument("--with-repair", action="store_true",
+                        help="also simulate tissue repair (the earlier version); default = retained function only")
     parser.add_argument("--model", default=None,
                         help="AI Help Predictor file to load (default: data/processed/help_model.joblib)")
     args = parser.parse_args()
@@ -223,11 +225,15 @@ def main() -> None:
         page = viewer_html(viewer_payload(base, results, summary, interactive=True))
         how = "Click an area on either hemisphere, then 'Start disorder here'."
     else:
-        if args.model:
-            service = CareService(base, load_config(args.care), model_file=Path(args.model))
-        else:
-            service = CareService(base, load_config(args.care))
-        print("AI model:", "loaded" if service.predictor else "not trained yet (pathway tracer only)", flush=True)
+        care = load_config(args.care)
+        if not args.with_repair:
+            from brain_model.patient import deep_merge
+            care = deep_merge(care, load_config(ROOT / "configs" / "retain.yaml"))
+            if not args.model:   # the frozen AI Help Predictor learned recovery WITH repair: it does not fit this mode
+                args.model = "none"
+                print("Retained-function mode: simulated repair is off (use --with-repair for the earlier version).", flush=True)
+        service = CareService(base, care, **({"model_file": Path(args.model)} if args.model else {}))
+        print("AI model:", "loaded" if service.predictor else "not used (pathway tracer only)", flush=True)
         print("Preparing the first patient (motor stroke, left 6d) ...", flush=True)
         payload = service.simulate(preset="left_6d_stroke")
         cfg, _ = service.config_for(preset="left_6d_stroke")

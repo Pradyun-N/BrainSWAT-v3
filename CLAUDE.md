@@ -97,3 +97,15 @@ Two-hemisphere (left/right) brain model, simulated with AI, in Python.
 - Overnight runs: `scripts/run_night.py` (queue in results/pipeline/queue_night0.json, deadline guard, never cuts a
   running step), `scripts/fetch_open_data.py`, `scripts/night_power.py`, started by `scripts/start_night_tasks.ps1`.
   Morning summary: results/morning_report.md.
+
+## Retained function, not healing (owner's decision, 2026-12-24)
+- **The model must never claim to heal or cure.** Its output is how much function is KEPT after damage and how much of that
+  the other hemisphere supports. Say "retain / keep / support", not "heal / cure / recover".
+- `configs/retain.yaml` switches simulated tissue repair off; `scripts/explore.py` uses it by default (`--with-repair` = the
+  earlier version). The frozen help_model.joblib learned recovery WITH repair, so it is not used in this mode.
+- The focus is accurate left-right correlation, checked on real people. New open data is allowed for this:
+  ABIDE healthy controls (`scripts/healthy_homotopic.py`) and ARC stroke patients (`scripts/arc_patients.py`). Derived
+  per-person data stays in `external/` (git-ignored) and is never committed.
+- GPU: `scripts/gpu_fit.py` runs on the AMD RX 6900 XT in `.venv-gpu` (torch-directml); `--check` must pass first.
+  Refined settings go to `configs/hcp_refined.yaml`; `configs/hcp.yaml` is not overwritten.
+- Unattended runs: `scripts/run_long.py`, started by `scripts/start_long_run.ps1`. Report: `results/long_run/REPORT.md`.

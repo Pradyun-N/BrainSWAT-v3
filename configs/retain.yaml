@@ -1,0 +1,6 @@
+# RETAINED FUNCTION mode (owner's decision, 2026-12-24): the model asks how much function is KEPT after damage and how
+# much of that the other hemisphere supports. It does not claim to heal, repair or cure anything.
+# Added on top of configs/care.yaml: simulated tissue repair is off, so damage never shrinks. What can still change is
+# how the undamaged tissue and the corpus callosum carry the job (the bridge adapting is configured in care.yaml).
+recovery:
+  enabled: false

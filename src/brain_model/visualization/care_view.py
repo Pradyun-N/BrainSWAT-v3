@@ -112,6 +112,7 @@ def care_payload(cfg: dict, plans: list[tuple[str, str, dict]], prediction: dict
     payload["meta"]["care"] = {
         "arcs": [[healthy_side, int(j), int(i), float(s)] for j, i, s in arcs],
         "penumbra_days": main["lesion"].get("penumbra_steps", 0) / steps_per_day(main),
+        "retain": not main.get("recovery", {}).get("enabled", False),   # true = function kept, no simulated repair
         "goal": main["care"]["goal"], "steps_per_day": steps_per_day(main), "onset": main["lesion"]["start_step"],
         "week_steps": int(main["care"]["week_days"] * steps_per_day(main)), "job": job, "job_regions": regions,
         "order": [k for k, _, _ in plans], "patient": patient or {}, "prediction": prediction, "helpers": help_list,

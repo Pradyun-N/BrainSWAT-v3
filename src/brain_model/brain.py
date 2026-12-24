@@ -25,7 +25,8 @@ class Brain:
         self.left = LeftHemisphere(n, config["left_hemisphere"], dyn, rng, anat)
         self.right = RightHemisphere(n, config["right_hemisphere"], dyn, rng, anat)
         cc = config["corpus_callosum"]
-        into_left, into_right = anatomy.callosal_wiring(anat, cc.get("wiring", "mirror"), n)
+        into_left, into_right = anatomy.callosal_wiring(anat, cc.get("wiring", "mirror"), n,
+                                                        cc.get("mirror_weight", 1.0))
         self.callosum = CorpusCallosum(cc["strength"], n, cc.get("plasticity_rate", 0.0),
                                        cc.get("plasticity_gain", 0.0), cc.get("takeover_gain", 0.0),
                                        into_left, into_right, cc.get("inhibition", 0.0))

@@ -162,14 +162,14 @@ def load_hemisphere(side_name: str, n_regions: int, hemi_cfg: dict, anatomy_cfg:
     return brain.sides[side_name]["centers"].copy(), row_normalize(sc), brain.side_names(side_name)
 
 
-def callosal_wiring(anatomy_cfg: dict | None, wiring: str, n_regions: int
+def callosal_wiring(anatomy_cfg: dict | None, wiring: str, n_regions: int, mirror_weight: float = 1.0
                     ) -> tuple[np.ndarray | None, np.ndarray | None]:
     """Who sends callosal signals to whom: (into_left, into_right), each receiver x sender.
 
     mirror: area i only talks to area i on the other side (None = this simple one-to-one link).
     real:   the measured left-right fibres from diffusion MRI (an area can reach several areas,
             and some areas have no detected direct link).
-    both:   real fibres plus a mirror link for every area."""
+    both:   real fibres plus a mirror link for every area, `mirror_weight` x the average measured fibre."""
     if wiring not in ("mirror", "real", "both"):
         raise ValueError("corpus_callosum.wiring must be 'mirror', 'real' or 'both'")
     if wiring == "mirror":
@@ -178,7 +178,7 @@ def callosal_wiring(anatomy_cfg: dict | None, wiring: str, n_regions: int
         raise ValueError("corpus_callosum.wiring 'real'/'both' needs anatomy.source: hcp")
     lr = _hcp(anatomy_cfg).sc_left_right
     if wiring == "both":
-        lr = lr + np.eye(n_regions) * lr[lr > 0].mean()
+        lr = lr + np.eye(n_regions) * lr[lr > 0].mean() * mirror_weight
     return row_normalize(lr), row_normalize(lr.T)
 
 
