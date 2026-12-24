@@ -35,6 +35,10 @@ sys.path[:0] = [str(ROOT / "src"), str(ROOT / "scripts")]
 
 import numpy as np  # noqa: E402
 
+from brain_model.utils.speed import full_speed  # noqa: E402
+
+full_speed()   # also runs in every worker process, which imports this file again
+
 WORK, DONE = ROOT / "external" / "arc_work", ROOT / "external" / "arc_fc"
 MNI = ROOT / "external/nilearn/icbm152_2009/mni_icbm152_nlin_sym_09a"
 ATLAS = ROOT / "data/raw/area/HCP-MMP1_on_MNI152_ICBM2009a_nlin.nii.gz"

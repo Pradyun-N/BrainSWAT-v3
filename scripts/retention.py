@@ -29,6 +29,9 @@ import numpy as np  # noqa: E402
 from brain_model.hcp import load_hcp_brain  # noqa: E402
 from brain_model.help_atlas import bootstrap_ci  # noqa: E402
 from brain_model.retention import case_key, run_case  # noqa: E402
+from brain_model.utils.speed import full_speed  # noqa: E402
+
+full_speed()   # also runs in every worker process, which imports this file again
 
 SEV, DIS = (0.3, 0.6, 0.9), ("stroke", "tumor")
 

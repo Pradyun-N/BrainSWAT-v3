@@ -32,6 +32,9 @@ import numpy as np  # noqa: E402
 from brain_model.homotopic import N, fisher_fc, twin  # noqa: E402
 from brain_model.retention import patient_pair  # noqa: E402
 from brain_model.utils import load_config  # noqa: E402
+from brain_model.utils.speed import full_speed  # noqa: E402
+
+full_speed()   # also runs in every worker process, which imports this file again
 
 OUT = ROOT / "results" / "arc"
 BASES = ["configs/hcp.yaml", "configs/hcp_refined.yaml"]

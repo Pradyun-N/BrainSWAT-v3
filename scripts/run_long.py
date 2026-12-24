@@ -64,7 +64,7 @@ def run_step(n):
         t0 = time.time()
         with open(RUN / f"{n}.log", "a", encoding="utf-8") as log:
             rc = subprocess.run([py, *args], stdout=log, stderr=subprocess.STDOUT, env=env,
-                                creationflags=subprocess.CREATE_NO_WINDOW | subprocess.BELOW_NORMAL_PRIORITY_CLASS).returncode
+                                creationflags=subprocess.CREATE_NO_WINDOW).returncode
         say(f"{n}: exit {rc} after {(time.time() - t0) / 60:.1f} min")
         if rc == 0:
             (RUN / f"{n}.done").write_text(f"{datetime.now():%Y-%m-%d %H:%M}")

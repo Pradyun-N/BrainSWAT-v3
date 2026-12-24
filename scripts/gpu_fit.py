@@ -31,6 +31,9 @@ import numpy as np  # noqa: E402
 
 from brain_model.simulation.fit import rewire_bipartite, rewire_symmetric  # noqa: E402
 from brain_model.simulation.rest import rest_fc  # noqa: E402
+from brain_model.utils.speed import full_speed  # noqa: E402
+
+full_speed()   # also runs in every worker process, which imports this file again
 
 N = 180
 NAMES = ("leak_l", "gain_l", "noise_l", "leak_r", "gain_r", "noise_r", "strength", "mirror")
