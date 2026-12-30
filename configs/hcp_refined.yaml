@@ -1,0 +1,167 @@
+# REFINED settings, written by scripts/make_refined_config.py from results/gpu_fit (see summary.md there).
+# Fitted to resting left-right correlation in healthy people (ABIDE controls). Model: fibres only, left/right settings.
+# Match on scanning sites it never saw: 0.390. Everything else is as in configs/hcp.yaml.
+seed: 42
+steps: 960
+frame_stride: 4
+n_regions: 180
+anatomy:
+  source: hcp
+  file: data/processed/hcp_brain.npz
+dynamics:
+  leak: 0.2
+  gain: 0.5
+  noise: 0.05
+  stimulus: 0.6
+  shared_task: 0.3
+left_hemisphere:
+  specialization: language · math/sequences
+  dynamics:
+    leak: 0.6
+    gain: 0.9446
+    noise: 0.0916
+  functions:
+    language:
+      areas:
+      - 44
+      - 45
+      - 47l
+      - IFSa
+      - IFSp
+      - 55b
+      - SFL
+      - PSL
+      - STSda
+      - STSdp
+      - STSvp
+      - TPOJ1
+      - A5
+      pattern: sequence
+    math_sequences:
+      areas:
+      - IP0
+      - IP1
+      - IP2
+      - AIP
+      - 7PC
+      - 6a
+      - 6r
+      - 8C
+      pattern: ramp
+    vision:
+      areas:
+      - V1
+      - V2
+      - V3
+      - V4
+      pattern: sine
+      params:
+        period: 40
+        phase: 0.0
+    movement:
+      areas:
+      - '4'
+      - 3a
+      - 3b
+      - '1'
+      - '2'
+      - 6d
+      - 6mp
+      pattern: sine
+      params:
+        period: 50
+        phase: 0.0
+right_hemisphere:
+  specialization: spatial attention · faces · emotion in voice
+  dynamics:
+    leak: 0.5658
+    gain: 0.8879
+    noise: 0.01
+  functions:
+    spatial_attention:
+      areas:
+      - FEF
+      - PEF
+      - LIPv
+      - LIPd
+      - VIP
+      - 7AL
+      - 7PL
+      - IPS1
+      - MT
+      - MST
+      - V3A
+      - PGp
+      pattern: wave
+    faces:
+      areas:
+      - FFC
+      - PIT
+      - VVC
+      - V8
+      - TE2p
+      - STSvp
+      pattern: bursts
+    emotion_prosody:
+      areas:
+      - 44
+      - 45
+      - 47l
+      - IFSa
+      - 55b
+      - PSL
+      - STSda
+      - STSdp
+      - A5
+      - TPOJ1
+      - STGa
+      pattern: sine
+      params:
+        period: 80
+        phase: 0.0
+    vision:
+      areas:
+      - V1
+      - V2
+      - V3
+      - V4
+      pattern: sine
+      params:
+        period: 40
+        phase: 1.5708
+    movement:
+      areas:
+      - '4'
+      - 3a
+      - 3b
+      - '1'
+      - '2'
+      - 6d
+      - 6mp
+      pattern: sine
+      params:
+        period: 70
+        phase: 0.0
+corpus_callosum:
+  wiring: real
+  strength: 0.1942
+  plasticity_rate: 0.02
+  plasticity_gain: 1.5
+  takeover_gain: 3.0
+  mirror_weight: 0.0
+lesion:
+  hemisphere: left
+  region: L_44
+  type: spreading
+  model: fisher_kpp
+  start_step: 120
+  initial_damage: 0.6
+  transport: 0.002
+  growth: 0.0105
+  spread_rate: 0.004
+  max_damage: 0.98
+  cross_spread: 0.0
+  stroke_neighbors: 4
+  stroke_neighbor_damage: 0.42
+analysis:
+  window: 120
