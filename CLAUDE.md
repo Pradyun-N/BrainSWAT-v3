@@ -12,6 +12,10 @@ Two-hemisphere (left/right) brain model, simulated with AI, in Python.
 - Keep `README.md` and `docs/architecture.md` in sync when the structure changes.
 
 ## Requirements
+- **This is the v3 project (started 2026-12-30), a copy of `TwoHemisphereBrainModel2` on branch
+  `brain-swat-v3`. The old project is untouched. The live requirements are `docs/requirements_v3.md`:
+  read it first, and add every new requirement from the owner to it.** The two files below are history:
+  the v3 scope is narrower (disease groups, a clinician-facing tool), so where they disagree, v3 wins.
 - The owner's requirements live in `docs/requirements.md`. Read it before planning new work,
   and ask about any blank sections that matter for the task.
 - `docs/project_requirements.md` combines everything agreed so far (original form + Brain SWAT plan +
