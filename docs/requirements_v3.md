@@ -138,6 +138,34 @@ evidence is thin, as it is for activity-driven nerve repair, the claim is kept m
 
 ---
 
+## 8. How the suggestion is produced (built 2026-12-30)
+
+`scripts/suggest.py` answers `R3-SIM-2` (the tool suggests the setting, the doctor may then change it).
+It is a **search over the two-hemisphere model, not a trained predictor**: every setting it offers is
+really simulated and compared with the controls, in three passes.
+
+1. **Where** on the healthy side: each pre-screened healthy area is tried excited (+0.5) and calmed
+   (-0.3) with the patient's own practice, against practice alone.
+2. **How much**: the winning site at stimulation 0.25 / 0.5 / 1.0, crossed with the practice kinds
+   (A: practice, sleep replay, imagery; B: those plus BCI and VNS).
+3. **When**: the whole plan started on different days (B: the golden period, days 3-90; A: day 1, 30, 90).
+
+The suggestion is then run against **standard care, today's standard target, no plan and the split
+brain**, keeping the full runs, so `what_it_buys` can report points of function kept, weeks saved
+(B), and months later per Braak stage (A). Output: `results/suggest/<name>/suggestion.json`, every
+number carrying `label: "MODEL"`. Ranking differs by category: B ranks by reaching the goal soonest
+(the project's existing `rank_key`), A by the most function kept, then by the worst week.
+
+`R3-SIM-6` **A first, deliberately small search on category A (6 healthy areas, 180 days, severity
+0.60) found almost nothing to recommend**: the best plan kept only +0.2 points of function more than
+no plan at all and moved no Braak stage, while cutting the corpus callosum cost 12.5 points. The full
+search (12 areas, 540 days) is running; this line is updated when it finishes. Read plainly: in this model the healthy
+side is **already** carrying a large share of the memory job, and extra stimulation adds almost
+nothing on top. Until a fuller search or better settings change that, the category-A screens must not
+promise months of delay. This is a result to report, not a bug to hide.
+
+---
+
 ## 7. Still open
 
 `R3-TODO-1` Whether the owner will apply for OASIS-3 or ADNI (`R3-DATA-2`).
