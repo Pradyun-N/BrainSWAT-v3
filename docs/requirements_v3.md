@@ -1,116 +1,147 @@
 # Brain SWAT v3 — requirements
 
-**Status: a living draft.** This file collects the owner's requirements for the *new* project, started
-2026-12-30 as a copy of `TwoHemisphereBrainModel2` (branch `brain-swat-v3`). The old project is untouched.
+**Status: the live requirements.** Started 2026-12-30 as a copy of `TwoHemisphereBrainModel2`
+(branch `brain-swat-v3`, repo <https://github.com/Pradyun-N/BrainSWAT-v3>). The old project is untouched.
 
-The older documents stay as history:
-- `docs/requirements.md` — the original form (2026-11-21)
-- `docs/project_requirements.md` — the broad all-diseases plan (2026-11-22, now superseded in scope)
+Older documents are history: `docs/requirements.md` (the original form) and
+`docs/project_requirements.md` (the broad all-diseases plan). Where they disagree with this file, this wins.
 
-Each point below has an ID so discussions can point to it. Points marked **(open)** still need a decision
-from the owner. Nothing here is built yet unless it says so.
+**(open)** marks a decision still needed from the owner.
 
 ---
 
-## 1. Disease groups are the backbone of the project
+## 1. Disease categories are the backbone
 
-`R3-GRP-1` The project is organised by **disease group**, not by individual disease. The group decides the
-question asked, the mechanism of restoring function, the metrics shown and the output produced.
+`R3-GRP-1` The project is organised by **category**, not by individual disease. A patient belongs to
+**one** category. The category decides what is measured, what is predicted, and what can be offered.
 
-`R3-GRP-2` **Group A — slow, detectable, the neurons themselves are degenerating.** Example: Alzheimer's.
-- The work happens in two stages: **detect first**, then act.
-- No new neurons are created. The mechanism is **repairing and strengthening existing neurons through
-  stimulation**.
-- Early stages only. Late-stage tissue loss is out of scope.
+`R3-GRP-2` **Category A — detect, then strengthen.** The neurons themselves degenerate, slowly and
+detectably. No new neurons are made: the work is to find it early and keep the surviving ones firing.
+Leads with **early Alzheimer's**; late-stage tissue loss is out of scope.
 
-`R3-GRP-3` **Group B — sudden damage from an outside event, with no chance of early detection.** Examples:
-stroke, motor/limb loss.
-- The **nerve cell bodies are still alive**. What is broken is the **connection or fibre on the way to the
-  limb or the hand**.
-- The question is therefore **how to restore connectivity**, not how to regrow cells.
+`R3-GRP-3` **Category B — restore the connection.** Sudden damage from outside, with no early warning.
+The cell bodies are alive; the route out to the limb is cut. The work is to reopen that route.
+Leads with **one-limb weakness after stroke**.
 
-`R3-GRP-4` The research problem itself is written **per group**: each group gets its own question,
-hypothesis, method and result. They are not merged into one claim.
+`R3-GRP-4` Each category gets its own question, hypothesis, method and result. They are never merged
+into one claim. Other diseases stay in the code and are named as future work.
 
-`R3-GRP-5` **(open)** The exact conditions inside each group, and which single condition each group leads
-with. The mentor advised one condition per group, with the rest named as future work.
-
-`R3-GRP-6` **(open)** Group B requires a mechanism the model does not have: a **healthy cell body with a cut
-output pathway**, and repair of that pathway driven by repeated activity. Today, damage only weakens an
-area's own processing. This also has to be squared with the 2026-12-24 rule "retained function, not healing":
-the proposal is that **repairing a cut connection is in scope, while regrowing dead tissue is not**.
+`R3-GRP-5` **(open)** Category B needs a mechanism the model lacks: a healthy cell body with a cut
+output, and repair of that route driven by repeated activity. This must be squared with "retained
+function, not healing": the proposal is that **repairing a cut connection is in scope, regrowing dead
+tissue is not**.
 
 ---
 
-## 2. The interface shows the groups first
+## 2. One screen, one category
 
-`R3-UI-1` Keep the two-hemisphere 3D view as the centre of the tool.
+`R3-UI-1` The two-hemisphere model is the centre of the tool and never leaves the screen.
 
-`R3-UI-2` Add a **prominent panel, in large type, on the left of the view**, listing the disease groups.
-The groups are the top-level navigation, above individual diseases.
+`R3-UI-2` **A and B are chosen from the same screen, not a separate start page.** The category switch
+sits in the workspace itself, so a doctor enters once and stays there.
 
-`R3-UI-3` Each group shows **its own mechanism of restoring function**, and its own metrics and outputs.
-Different groups legitimately show different information.
+`R3-UI-3` Inside a category, the four steps are **tabs along the bottom**: Identify, Evaluate, Predict
+and simulate, Recommend. Tabs never cross categories.
 
-`R3-UI-4` One model and one simple interface. The groups are a way in, not separate applications.
+`R3-UI-4` Each category shows its own measures. Different panels per category are correct.
 
-`R3-UI-5` New functionality is added **inside a group**, so it is clear which group it serves.
+`R3-UI-5` New functionality is added inside a category, so it is clear which one it serves.
 
----
-
-## 3. Built for a real doctor to use
-
-`R3-DOC-1` A doctor at the science fair must be able to navigate the tool unaided and reach a result.
-
-`R3-DOC-2` The tool follows **what a doctor actually does** when diagnosing Alzheimer's or a motor neuron
-disease, and shows where AI adds something at each step:
-
-| Step | What the tool does |
-|---|---|
-| **Identify** | support the diagnosis |
-| **Evaluate** | judge the situation and its severity |
-| **Predict** | say what is likely to happen |
-| **Recommend** | a treatment plan for restoring function |
-
-`R3-DOC-3` **(open)** What a doctor is given at each step for each group: which inputs they can supply,
-which numbers they see, and what the tool must never claim.
+### Carried over from the existing viewer — none of this may be lost
+`R3-VIEW-1` Black background; left and right hemispheres as two 3D models, each rotatable on its own.
+`R3-VIEW-2` **Separate view and Together view**, with the strongest real callosal fibres drawn and
+pulses showing which way signals travel.
+`R3-VIEW-3` Connected / Split-brain toggle; colouring by damage, by input from the other side, or by
+activity; area outlines; network view; function colours.
+`R3-VIEW-4` Click any of the 360 areas to start a disorder there.
+`R3-VIEW-5` **Time play**: the time slider and playback of a run, step by step.
+`R3-VIEW-6` **AI plan**: the predicted plan shown against standard care and the split-brain control,
+with help arcs, stimulation flashes and repetition counters.
+`R3-VIEW-7` **Time trajectory**: the weekly curve of function over the run.
+`R3-VIEW-8` 827 measured left-right fibres with their strengths, 360 Glasser areas, 32,492 surface
+points a side, from `data/processed/hcp_brain.npz`.
 
 ---
 
-## 4. Rules carried over from the old project
+## 3. Built for a clinician
 
-`R3-KEEP-1` No claim to heal or cure. Output is how much function is **kept**, and how much of that the
-other hemisphere supports. (See `R3-GRP-6` for the one proposed exception.)
+`R3-DOC-1` A doctor must be able to navigate it unaided and reach a result.
 
-`R3-KEEP-2` Every number needs a real, cited source. Assumptions are labelled and swept.
+`R3-DOC-2` It follows what a doctor already does, and shows where the tool adds something:
+**Identify** (support the diagnosis) → **Evaluate** (how far, how fast) → **Predict** (what happens
+next) → **Recommend** (what to do, and what it buys).
 
+`R3-DOC-3` Inputs a doctor can supply:
+- **Category A:** structural MRI, resting fMRI, EEG, earlier visits; MMSE, MoCA, delayed recall,
+  medial temporal atrophy, blood p-tau217, amyloid status, APOE4.
+- **Category B:** CT or MRI, lesion outline, X-ray, EMG or nerve conduction, EEG; affected limb, days
+  since the event, Fugl-Meyer, ARAT, grip, and whether a signal still reaches the muscle.
+
+`R3-DOC-4` The current patient is **laid over the reference group** and over their own earlier visits,
+on the hemispheres and in the numbers.
+
+`R3-DOC-5` Every screen states what the tool is not: a decision aid, not a diagnosis or a treatment.
+
+---
+
+## 4. The simulation
+
+`R3-SIM-1` Sliders the doctor can drag: stimulation strength, sessions a week, sleep, repetitions,
+start day, and how much help comes from the healthy side. Targets and mechanism are chosen from a list.
+
+`R3-SIM-2` **The tool suggests the answer before the doctor touches anything.** A search over the
+model returns the recommended strength, dose, target areas and mechanism, marked as the suggested
+setting, which the doctor can then move away from.
+
+`R3-SIM-3` The headline output is **time bought**:
+- Category A: how much longer before the next area is lost — how far the progression is slowed.
+- Category B: how much function returns and how many weeks sooner.
+
+`R3-SIM-4` It must answer, per patient: **which areas to stimulate, how much, by what mechanism, and
+what that is predicted to buy.** Always against standard care, no treatment, and the split brain.
+
+`R3-SIM-5` Every number is labelled by where it came from: MEASURED (our own runs), PUBLISHED (human
+studies), or MODEL (the simulation). Stand-in arithmetic is labelled as such until the model is fitted.
+
+---
+
+## 5. Data
+
+`R3-DATA-1` **In hand now:**
+- 473 healthy people (ABIDE) — the normal left-right range
+- 163 stroke patients (ARC ds004884) — language kept
+- 88 EEG recordings (ds004504) — dementia vs healthy
+- **402 resting scans from 96 ARC patients with repeat visits** — found 2026-12-30, being processed
+  by `scripts/arc_timeline.py` into `external/arc_sessions/`. This is the first real timeline data.
+
+`R3-DATA-2` **Needs a signature from the owner, so it cannot be downloaded automatically:**
+OASIS-3 (1,379 people, repeat MRI and PET, resting fMRI) and ADNI (resting fMRI, MCI to Alzheimer's
+conversion). Both are the only realistic source of a category-A reference group.
+
+`R3-DATA-3` ATLAS v2.0 gives 655 public stroke scans with traced lesions but **no movement scores**.
+ENIGMA Stroke Recovery pools 2,100+ patients with Fugl-Meyer, but the data stay at each site and are
+not downloadable.
+
+`R3-DATA-4` Derived per-person data stays in `external/` and is never committed.
+
+---
+
+## 6. Rules kept from before
+
+`R3-KEEP-1` No claim to heal or cure; the output is function **kept**, and what the other hemisphere
+supports. See `R3-GRP-5` for the one proposed exception.
+`R3-KEEP-2` Every number has a real citation. Assumptions are labelled and swept.
 `R3-KEEP-3` There is always a control, the split brain first among them.
-
-`R3-KEEP-4` Patient data and derived per-person data are never committed. `external/` stays out of git.
-
+`R3-KEEP-4` Repair must rest on **published human research**, not on the simulation. Where the human
+evidence is thin, as it is for activity-driven nerve repair, the claim is kept modest.
 `R3-KEEP-5` Tests are updated and run with every change.
 
 ---
 
-## 5. Still to be decided
+## 7. Still open
 
-`R3-TODO-1` Where this project lives on GitHub: a new repository, or a new branch of the existing one.
-
-`R3-TODO-2` The outcome measure for each group, and which real patient data supports it. Today the only
-real-patient result is **language kept after stroke**, in 163 people.
-
-`R3-TODO-3` Which existing results carry over, and which have to be re-run for the narrowed question.
-
-`R3-TODO-4` Whether the drug-repurposing idea raised by the mentor is part of this project or future work.
-
-`R3-TODO-5` The fair date, the proposal deadline, and whether a safety review (SRC) must come first.
-
----
-
-## Notes on this copy
-
-- `external/` is a Windows junction to the old project's folder, so the 35 GB of scans are shared, not
-  duplicated. Nothing in the new project writes to it.
-- `data/` was copied, so the new project has its own brain map and never touches the old one.
-- `results/` starts empty: results from the old project stay there.
-- This copy has no Python environment of its own yet.
+`R3-TODO-1` Whether the owner will apply for OASIS-3 or ADNI (`R3-DATA-2`).
+`R3-TODO-2` The outcome measure for category B: our only real one is language, not movement.
+`R3-TODO-3` Which existing results carry over and which must be re-run for the narrowed question.
+`R3-TODO-4` Whether drug repurposing (the mentor's suggestion) is in this project or future work.
+`R3-TODO-5` Fair date, proposal deadline, and whether a safety review must come first.
