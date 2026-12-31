@@ -201,6 +201,7 @@
   <span class="v3chip" id="catchip">CATEGORY</span>
   <strong id="catname" style="font-size:14px"></strong>
   <nav id="cats" aria-label="Disease category"></nav>
+  <span class="hint" id="v3stamp" title="If this is older than the console says, the page is a stale tab: reload it"></span>
   <div class="seg" role="group" aria-label="View">
     <button data-view="separate" aria-pressed="true">Separate</button>
     <button data-view="together" aria-pressed="false">Together</button>
@@ -1789,18 +1790,22 @@ requestAnimationFrame(loop);
 const S3 = (M.swat3 || { categories: [], category_of: {} });
 const STEPS = [['identify', '1 · Identify'], ['evaluate', '2 · Evaluate'],
                ['predict', '3 · Predict and simulate'], ['recommend', '4 · Recommend']];
-const V3 = { step: 'identify', suggestion: null, searching: false, log: '' };
+const V3 = { step: 'identify', suggestion: null, searching: false, log: '', cat: null };
 {
   const q = new URLSearchParams(location.search);
   if (STEPS.some(([k]) => k === q.get('step'))) V3.step = q.get('step');
 }
 const catOf = name => S3.category_of[name] || null;
-const curCat = () => catOf((M.care && M.care.disease || {}).name || AI.disorder) ||
+// V3.cat is what the clinician last chose. It is set the moment the button is pressed, so the header
+// and the tab bar change at once instead of waiting for a simulation that can take a minute.
+const curCat = () => V3.cat || catOf((M.care && M.care.disease || {}).name || AI.disorder) ||
                      (S3.categories[0] || {}).key;
 const catInfo = key => S3.categories.find(c => c.key === key) || { key: key, name: '', diseases: [] };
 const inCat = t => catOf(t.name) === curCat();
 
 function v3Header() {
+  const stamp = document.getElementById('v3stamp');
+  if (stamp && S3.built) stamp.textContent = 'build ' + S3.built;
   const cat = catInfo(curCat());
   const chip = document.getElementById('catchip'), nm = document.getElementById('catname');
   if (chip) chip.textContent = 'CATEGORY ' + cat.key;
@@ -1817,10 +1822,11 @@ function v3Header() {
       if (!M.interactive || c.key === curCat()) return;
       const t = TABS.list.find(x => catOf(x.name) === c.key);
       if (!t) return;
+      V3.cat = c.key;                         // flip the interface now; the run follows
       AI.disorder = t.name; AI.overrides = {}; AI.patient = null; AI.preset = ''; AI.touched = true;
       PRED = null; RISK = null; V3.suggestion = null;
       AI.severity = t.severity || 0.9; AI.area = t.default_area || null; AI.startDay = 7;
-      simulateNow(false);
+      simulateNow(false);   // redraws by itself; a renderAI() before it would reset AI.disorder
     };
     nav.append(b);
   }
@@ -1834,7 +1840,9 @@ function v3Steps() {
     const b = document.createElement('button');
     b.textContent = label;
     b.setAttribute('aria-pressed', String(key === V3.step));
-    b.onclick = () => { V3.step = key; renderAI(); };
+    b.onclick = () => {                     // always show the answer: open the panel, at its top
+      V3.step = key; AI.open = true; renderAI(); document.getElementById('ai').scrollTop = 0;
+    };
     bar.append(b);
   }
 }
@@ -1883,9 +1891,14 @@ function v3Evaluate() {
   return h;
 }
 
+const v3PatientKey = () => JSON.stringify([(M.care.disease || {}).name, M.care.damage_map, AI.overrides]);
+const v3Suggestion = () => (V3.suggestion && V3.sugFor === v3PatientKey()) ? V3.suggestion : null;
+const v3Targets = g => g.targets.length ? g.targets.map(t => esc(t.area) + ' ' + (t.strength >= 0 ? '+' : '') +
+  t.strength.toFixed(2)).join(', ') : 'nothing (practice only)';
+
 function v3Predict() {
   let h = '<div class="v3"><h4>Step 3 · Predict and simulate</h4>';
-  const s = V3.suggestion;
+  const s = v3Suggestion();
   if (s) {
     const b = s.what_it_buys, g = s.suggestion;
     h += '<div class="sug"><div class="kept">' + b.function_kept_percent.toFixed(1) + '%</div>' +
@@ -1897,11 +1910,10 @@ function v3Predict() {
       '<tr><td>Climbs back from the worst week</td><td class="n">+' + b.improvement_points.toFixed(1) + '</td></tr>' +
       (b.months_later_overall == null ? '' : '<tr><td>Each stage reached later by</td><td class="n">' +
         b.months_later_overall + ' months</td></tr>') +
-      '<tr><td>Stimulate</td><td class="n">' + esc(g.targets[0].area) + ' ' +
-      (g.targets[0].strength >= 0 ? '+' : '') + g.targets[0].strength.toFixed(2) + '</td></tr>' +
+      '<tr><td>Stimulate</td><td class="n">' + v3Targets(g) + '</td></tr>' +
       '<tr><td>Practice</td><td class="n">' + esc([].concat(g.practice).join(' + ')) + '</td></tr>' +
       '<tr><td>Start on</td><td class="n">day ' + g.start_day + '</td></tr></table>' +
-      '<div class="acts"><button id="v3-use">Put it in the plan</button></div></div>';
+      '<div class="acts"><button id="v3-use">Show it on the brains</button></div></div>';
     if (b.function_kept_points_vs_no_plan_same_hours <= 0.3) {
       h += '<div class="warn">The search found very little to recommend for this patient: the best plan is ' +
         'barely ahead of no plan at all. That is the result, shown as it is.</div>';
@@ -1920,11 +1932,11 @@ function v3Predict() {
 }
 
 function v3Recommend() {
-  const s = V3.suggestion;
+  const s = v3Suggestion();
   if (!s) return '<div class="v3"><h4>Step 4 · Recommend</h4><div class="m">Run the search on step 3 first.</div></div>';
   const g = s.suggestion, b = s.what_it_buys;
   return '<div class="v3"><h4>Step 4 · Recommend</h4>' +
-    '<div class="say">Stimulate <b>' + esc(g.targets[0].area) + '</b> at <b>' + g.targets[0].strength.toFixed(2) +
+    '<div class="say">Stimulate <b>' + v3Targets(g) +
     '</b>, with <b>' + esc([].concat(g.practice).join(' + ')) + '</b>, starting <b>day ' + g.start_day + '</b>.</div>' +
     '<table><tr><th>compared with</th><th class="n">points of function</th></tr>' +
     '<tr><td>no plan, same hours scored</td><td class="n">' + b.function_kept_points_vs_no_plan_same_hours.toFixed(1) + '</td></tr>' +
@@ -1936,9 +1948,12 @@ function v3Recommend() {
 }
 
 async function v3Search() {
+  const key = v3PatientKey();
   V3.searching = true; V3.log = 'starting the search …'; renderAI();
   try {
-    const { job } = await api('/api/suggest', { disease: AI.disorder, severity: AI.severity });
+    const { job } = await api('/api/suggest', { overrides: AI.overrides,
+      patient: (M.care.patient || {}).uploaded || { name: (M.care.patient || {}).name,
+        disorder: M.care.disease.name, damage: M.care.damage_map } });
     while (true) {
       await new Promise(r => setTimeout(r, 1500));
       const st = await api('/api/suggest/status', { job });
@@ -1946,15 +1961,37 @@ async function v3Search() {
       const el = document.getElementById('v3-log');
       if (el) el.textContent = V3.log;
       if (st.failed) { V3.log = st.failed; break; }
-      if (st.done) { V3.suggestion = st.result; break; }
+      if (st.done) { V3.suggestion = st.result; V3.sugFor = key; V3.log = ''; break; }
     }
   } catch (e) { V3.log = 'Could not search: ' + e.message; }
   V3.searching = false; renderAI();
 }
 
+async function v3Apply() {        // show the suggested plan on the brains, exactly as the search found it
+  const g = v3Suggestion().suggestion, job = startJob('Putting the suggested plan on the brains', AI.disorder);
+  try {
+    const data = await api('/api/simulate', { overrides: AI.overrides, start_day: g.start_day,
+      patient: (M.care.patient || {}).uploaded || { name: (M.care.patient || {}).name,
+        disorder: M.care.disease.name, damage: M.care.damage_map },
+      judge: { suggested: true, mode: g.practice, targets: g.targets } }, job.signal);
+    if (!endJob(job, 'The suggested plan is on the brains. Press Play to watch.')) return;
+    applyRun(data); PRED = M.care.prediction;
+    const b = [...document.querySelectorAll('#cond-seg button')].find(x => /^Suggested/.test(x.textContent));
+    if (b) b.click();
+  } catch (e) { if (e.name === 'AbortError' || !endJob(job, 'Could not simulate: ' + e.message)) return; }
+  renderAI();
+}
+
 function v3Panel() {
   const el = document.getElementById('ai');
   if (!el || el.hidden) return;
+  if (AI.busy) {
+    el.insertAdjacentHTML('afterbegin', '<div class="v3"><h4>Step ' +
+      esc(STEPS.find(([k]) => k === V3.step)[1]) + '</h4><div class="say"><span class="spin"></span> ' +
+      esc(AI.status || 'Simulating this patient …') + '</div><div class="m">This step fills in by ' +
+      'itself when the patient is ready.</div></div>');
+    return;
+  }
   let html;
   try {
     html = { identify: v3Identify, evaluate: v3Evaluate, predict: v3Predict, recommend: v3Recommend }[V3.step]();
@@ -1967,15 +2004,7 @@ function v3Panel() {
   const bs = document.getElementById('v3-suggest');
   if (bs) bs.onclick = v3Search;
   const bu = document.getElementById('v3-use');
-  if (bu) bu.onclick = () => {                  // put the suggested plan into the viewer's own controls
-    const g = V3.suggestion.suggestion;
-    AI.startDay = g.start_day;
-    JUDGE.mode = 'excite';
-    JUDGE.targets = [{ side: healthySide, area: g.targets[0].area,
-                       index: (D.mesh[healthySide].names || []).indexOf(g.targets[0].area) }];
-    HEMIS.forEach(placeHelpers);
-    simulateNow(true);
-  };
+  if (bu) bu.onclick = v3Apply;
 }
 
 // The viewer's own panel is built first, then the step's own section is put on top of it, so nothing
@@ -1983,6 +2012,8 @@ function v3Panel() {
 const _renderAI = renderAI;
 renderAI = function () {
   _renderAI();
+  const shown = catOf((M.care && M.care.disease || {}).name);
+  if (shown && !AI.busy) V3.cat = shown;      // the run that is on screen decides, once it has landed
   const all = TABS.list;
   if (S3.categories.length) {                  // the tab bar shows only this category's diseases
     const nav = document.getElementById('tabs');

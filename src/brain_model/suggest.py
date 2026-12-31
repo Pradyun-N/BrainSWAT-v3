@@ -158,6 +158,11 @@ def search_plan(cfg: dict, care: dict, profile: dict, category: str, k: int = 12
     start_day = int(best_time["plan"].rsplit(" ", 1)[1])
     suggested = variant(best_plan, therapy={"start_day": start_day}, stimulation={"start_day": start_day})
 
+    # What is recommended is what the winning plan really does: pass 2 rescales the strength, and
+    # "no stimulation" can win, in which case there is no target at all.
+    final_targets = [{"area": t["area"], "strength": float(t["strength"])}
+                     for t in suggested.get("stimulation", {}).get("targets", [])]
+
     # 4. WHAT IT BUYS.
     std = standard_target(cfg, care)
     compare = {
@@ -205,8 +210,8 @@ def search_plan(cfg: dict, care: dict, profile: dict, category: str, k: int = 12
     bought["months_later_overall"] = round(float(np.mean(nums)), 2) if nums else None
 
     return {"label": "MODEL", "category": category, "patient": card, "days_simulated": cfg["care"]["days"],
-            "suggestion": {"targets": targets, "practice": suggested["therapy"]["mode"],
-                           "stimulation_strength": float(targets[0]["strength"]),
+            "suggestion": {"targets": final_targets, "practice": suggested["therapy"]["mode"],
+                           "stimulation_strength": final_targets[0]["strength"] if final_targets else 0.0,
                            "start_day": start_day, "plan_text": best_dose["plan"],
                            "standard_target_today": std},
             "what_it_buys": bought, "compared": results,

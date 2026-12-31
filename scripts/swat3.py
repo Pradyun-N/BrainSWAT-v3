@@ -36,15 +36,31 @@ sys.path.insert(0, str(ROOT / "src"))
 from brain_model import diseases  # noqa: E402
 from brain_model.care_service import CareService  # noqa: E402
 from brain_model.patient import deep_merge  # noqa: E402
-from brain_model.suggest import build_config, category_of, search_plan  # noqa: E402
+from brain_model.planning import mode_label, variant, with_targets  # noqa: E402
+from brain_model.suggest import category_of, search_plan  # noqa: E402
 from brain_model.utils import load_config  # noqa: E402
 from brain_model.visualization.swat3_view import swat3_page, with_swat3  # noqa: E402
 
 LOCK = threading.Lock()          # one simulation at a time: they are CPU-bound
+SEARCH_LOCK = threading.Lock()   # one plan search at a time, WITHOUT holding up the rest of the page
+WAITING = threading.Event()      # set while somebody at the page is waiting: the warm-up stands back
 JOBS: dict = {}                  # the suggestion searches, which take minutes
-WORKERS = max(1, min(6, (os.cpu_count() or 2) - 2))
+WORKERS = max(1, min(4, (os.cpu_count() or 2) - 2))
 UPLOADS = ROOT / "results" / "uploads"
 DEFAULTS = {"A": "alzheimers", "B": "stroke"}
+
+
+class Swat3Service(CareService):
+    """The viewer's service, which can also run a plan found by "Suggest a plan" exactly as found."""
+
+    def plans(self, cfg: dict, prediction: dict | None, judge: dict | None = None):
+        if not (judge or {}).get("suggested"):
+            return super().plans(cfg, prediction, judge)
+        out = super().plans(cfg, prediction, None)
+        mode = judge["mode"]
+        plan = with_targets(variant(cfg, therapy={"mode": mode}), judge.get("targets") or [])
+        out.insert(1, ("suggested", f"Suggested plan: {mode_label(mode)}", plan))
+        return out
 
 
 def patient_args(request: dict) -> dict:
@@ -56,7 +72,9 @@ def patient_args(request: dict) -> dict:
 
 def timed(name: str, fn):
     t0 = time.time()
+    WAITING.set()
     with LOCK:
+        WAITING.clear()
         out = fn()
     print(f"{name} [{time.time() - t0:.1f} s]", flush=True)
     return 200, out
@@ -79,7 +97,9 @@ def handle_simulate(service: CareService, request: dict) -> tuple[int, dict]:
     if service.cached(**kw):
         payload = service.simulate(**kw)
     else:
+        WAITING.set()               # the warm-up waits for its next turn instead of blocking this
         with LOCK:
+            WAITING.clear()
             payload = service.simulate(**kw)
     care = payload["meta"]["care"]
     print(f"simulate {care['patient'].get('epicentre')}: " +
@@ -114,9 +134,9 @@ def handle_save_disease(request: dict) -> tuple[int, dict]:
     return 200, {"name": prof["name"], "tab": prof["tab"], "tabs": diseases.tabs()}
 
 
-def handle_suggest(request: dict, opts: dict) -> tuple[int, dict]:
+def handle_suggest(service: CareService, request: dict) -> tuple[int, dict]:
     """Start the real search in a background thread; the page polls /api/suggest/status."""
-    disease = str(request.get("disease") or request.get("disorder") or DEFAULTS["B"])
+    disease = str((request.get("patient") or {}).get("disorder") or request.get("disorder") or DEFAULTS["B"])
     category = category_of(disease)
     if category is None:
         return 400, {"error": f"'{disease}' is in neither category yet"}
@@ -125,17 +145,15 @@ def handle_suggest(request: dict, opts: dict) -> tuple[int, dict]:
 
     def work() -> None:
         try:
-            sev = request.get("severity")
-            cfg, care, _, profile = build_config(disease=disease,
-                                                 severity=float(sev) if sev is not None else None,
-                                                 config=opts["config"], care_file=opts["care"])
+            cfg, _ = service.config_for(**patient_args(request))   # the patient on the screen
+            care, profile = service.care, service.profile(disease)
 
             def progress(step: str, msg: str) -> None:
                 JOBS[job_id]["log"] = f"{step}: {msg}"
                 print(f"  suggest {job_id} {step}: {msg}", flush=True)
 
             t0 = time.time()
-            with LOCK:
+            with SEARCH_LOCK:
                 out = search_plan(cfg, care, profile, category, k=int(request.get("k") or 12),
                                   workers=WORKERS, quick=bool(request.get("quick")), progress=progress)
             JOBS[job_id].update(result=out, done=True, log=f"done in {time.time() - t0:.0f} s")
@@ -158,7 +176,7 @@ def handle_status(request: dict) -> tuple[int, dict]:
     return 200, {k: job[k] for k in ("log", "done", "failed", "result")}
 
 
-def make_handler(first_page: str, service: CareService, opts: dict):
+def make_handler(first_page: str, service: CareService):
     class Handler(BaseHTTPRequestHandler):
         def _send(self, status: int, body: bytes, ctype: str) -> None:
             self.send_response(status)
@@ -187,7 +205,7 @@ def make_handler(first_page: str, service: CareService, opts: dict):
                 "/api/options": lambda r: timed("options", lambda: service.options(WORKERS, **patient_args(r))),
                 "/api/healthy": lambda r: timed("healthy side", lambda: service.healthy_side(WORKERS, **patient_args(r))),
                 "/api/disease/save": handle_save_disease,
-                "/api/suggest": lambda r: handle_suggest(r, opts),
+                "/api/suggest": lambda r: handle_suggest(service, r),
                 "/api/suggest/status": handle_status,
             }
             if self.path not in routes:
@@ -207,10 +225,25 @@ def make_handler(first_page: str, service: CareService, opts: dict):
     return Handler
 
 
-def free_port(start: int) -> int:
-    for port in range(start, start + 50):
+def free_port(start: int, move: bool) -> int:
+    """The asked-for port, or a clear complaint.
+
+    Moving to another port quietly is how a browser tab ends up showing a page from a server that is
+    no longer there, with every button dead. So by default this stops instead.
+    """
+    with socket.socket() as s:
+        if s.connect_ex(("127.0.0.1", start)) != 0:
+            return start
+    if not move:
+        raise SystemExit(
+            f"Port {start} is already in use, probably by an older copy of this app.\n"
+            f"  Stop it, or start this one with --port <other> (and open THAT address),\n"
+            f"  or pass --any-port to let it pick the next free one.")
+    for port in range(start + 1, start + 50):
         with socket.socket() as s:
             if s.connect_ex(("127.0.0.1", port)) != 0:
+                print(f"NOTE: port {start} was busy, so this is on {port}. Open that address, "
+                      f"not {start}.", flush=True)
                 return port
     raise SystemExit("no free port found")
 
@@ -225,11 +258,14 @@ def main() -> None:
     ap.add_argument("--with-repair", action="store_true",
                     help="also simulate tissue repair (the earlier version); default = function kept only")
     ap.add_argument("--no-open", action="store_true")
-    ap.add_argument("--no-warm", action="store_true", help="do not pre-simulate the other diseases")
+    ap.add_argument("--warm", action="store_true",
+                    help="pre-simulate the other diseases in the background (switching is then instant, "
+                         "but the first minute of use can feel slow)")
+    ap.add_argument("--any-port", action="store_true",
+                    help="if the port is busy, move to the next free one instead of stopping")
     args = ap.parse_args()
 
     os.chdir(ROOT)   # config paths (data/processed/hcp_brain.npz) are relative to the project
-    opts = {"config": args.config, "care": args.care}
     base = load_config(args.config)
     care = load_config(args.care)
     if not args.with_repair:
@@ -237,7 +273,7 @@ def main() -> None:
         print("Function-kept mode: simulated repair is off (use --with-repair for the earlier version).",
               flush=True)
     # the frozen AI Help Predictor learned recovery WITH repair, so it is not used in this mode
-    service = CareService(base, care, **({} if args.with_repair else {"model_file": Path("none")}))
+    service = Swat3Service(base, care, **({} if args.with_repair else {"model_file": Path("none")}))
     disease = args.disease or DEFAULTS[args.category]
     print(f"Preparing the first patient ({disease}) ...", flush=True)
     prof = diseases.get(disease)
@@ -247,12 +283,14 @@ def main() -> None:
                                severity=float(prof.get("severity", 0.9)), disorder=disease)
     page = swat3_page(cfg, payload)
 
-    if not args.no_warm:
+    if args.warm:
         def warm() -> None:     # pre-simulate the other diseases so switching is instant
             t0 = time.time()
             for t in service.diseases():
                 if category_of(t["name"]) is None:
                     continue
+                while WAITING.is_set():     # somebody is waiting at the page: let them go first
+                    time.sleep(0.5)
                 try:
                     if service.warm_tabs(names=[t["name"]], lock=LOCK):
                         print(f"warmed: {t['tab']}  [{time.time() - t0:.0f} s]", flush=True)
@@ -261,8 +299,8 @@ def main() -> None:
             print("Every disease in both categories is ready.", flush=True)
         threading.Thread(target=warm, daemon=True).start()
 
-    port = free_port(args.port)
-    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(page, service, opts))
+    port = free_port(args.port, args.any_port)
+    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(page, service))
     print(f"Ready at http://127.0.0.1:{port}/\n"
           f"Category in the header, the four steps along the bottom, everything else as in the viewer.\n"
           f"Keep this window open. Press Ctrl+C to stop.", flush=True)

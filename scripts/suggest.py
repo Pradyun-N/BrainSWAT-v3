@@ -54,8 +54,8 @@ def main() -> int:
 
     (out_dir / "suggestion.json").write_text(json.dumps(out, indent=1, default=float), encoding="utf-8")
     b, s = out["what_it_buys"], out["suggestion"]
-    print(f"\nSUGGESTED {s['plan_text']}, on {s['targets'][0]['area']} "
-          f"{s['targets'][0]['strength']:+.2f}, from day {s['start_day']}")
+    where = ", ".join(f"{t['area']} {t['strength']:+.2f}" for t in s["targets"]) or "no stimulation"
+    print(f"\nSUGGESTED {s['plan_text']} ({where}), from day {s['start_day']}")
     print(f"KEEPS     {b['function_kept_percent']:.1f}% of the job "
           f"({b['function_kept_points_vs_no_plan_same_hours']:+.1f} vs no plan on the same hours, "
           f"{b['help_from_the_other_side_points']:+.1f} of it from the other side)")

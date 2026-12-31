@@ -95,9 +95,11 @@ def bridge_helpers(cfg: dict, k: int = 6) -> list[dict]:
 
 
 def swat3_meta() -> dict:
-    """What the v3 layer in the page needs: the categories, which category each disease is in, and
-    the four steps."""
-    return {"categories": categories(), "uncategorised": uncategorised(),
+    """What the v3 layer in the page needs: the categories, which category each disease is in, the
+    four steps, and when this page was built (so a stale browser tab is obvious)."""
+    from datetime import datetime
+    return {"built": datetime.now().strftime("%d %b %H:%M"),
+            "categories": categories(), "uncategorised": uncategorised(),
             "category_of": {name: key for name, key in CATEGORY.items()},
             "steps": [{"key": "identify", "label": "1 · Identify"},
                       {"key": "evaluate", "label": "2 · Evaluate"},
