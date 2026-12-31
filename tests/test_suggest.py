@@ -1,21 +1,14 @@
-"""The suggestion search (scripts/suggest.py): its ranking and its "what it buys" arithmetic.
+"""The suggestion engine (src/brain_model/suggest.py): its ranking and its arithmetic.
 
 The search itself runs the full simulation, which is far too slow for a test, so these check the
 parts that decide WHAT is recommended and WHAT is reported, with rows made by hand.
+`scripts/suggest.py` and the Brain SWAT v3 app both call this same code.
 """
-import importlib.util
-import sys
-from pathlib import Path
-
-ROOT = Path(__file__).resolve().parents[1]
+from brain_model import suggest as _s
 
 
 def _suggest():
-    sys.path.insert(0, str(ROOT / "src"))
-    spec = importlib.util.spec_from_file_location("suggest", ROOT / "scripts" / "suggest.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
+    return _s
 
 
 def row(**kw):

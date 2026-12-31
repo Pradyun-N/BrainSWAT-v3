@@ -182,6 +182,34 @@ promise months of delay. This is a result to report, not a bug to hide.
 
 ---
 
+## 9. The application (built 2026-12-30)
+
+`scripts/swat3.py` is the v3 tool, a **separate application** from `scripts/explore.py`: the owner
+asked on 2026-12-30 for a new one rather than changes to the existing viewer, so that viewer is
+untouched and keeps its own port.
+
+    python scripts/swat3.py            # http://127.0.0.1:8790/
+
+It is built to the mock-up: the category is chosen in the header (`R3-UI-1`, one screen), the two
+hemispheres are always on screen, and the four steps are tabs along the bottom (`R3-UI-2`). What it
+serves is the project's own model, not a picture of it: 32,492 surface points and 180 Glasser areas
+a side, the 150 strongest of the 827 bridge fibres drawn between the hemispheres, and the run played
+day by day (`R3-VIEW-1..8`). The helper pathways it draws come from the real callosal wiring
+(`swat3_view.bridge_helpers`), weighted by how damaged each receiving area is.
+
+Endpoints: `/api/patient` (simulate a disease's patient, about 35 s for Alzheimer's),
+`/api/plan` (one plan the clinician set by hand, about 2 s), `/api/suggest` + `/api/suggest/status`
+(the real search of `src/brain_model/suggest.py`, minutes, polled so the page stays usable).
+
+`R3-APP-1` Every disease is in category A, in category B, or named in `uncategorised()`. Epilepsy and
+the generic "spreading" profile are in neither yet, and a test enforces that none can quietly vanish.
+`R3-APP-2` The search behind "Suggest a plan" is the same code as `python scripts/suggest.py`, so the
+app and the command line can never disagree.
+`R3-APP-3` When the search finds almost nothing (as it does for category A today), the app says so on
+the screen instead of showing a flattering number.
+
+---
+
 ## 7. Still open
 
 `R3-TODO-1` Whether the owner will apply for OASIS-3 or ADNI (`R3-DATA-2`).
