@@ -190,16 +190,27 @@ untouched and keeps its own port.
 
     python scripts/swat3.py            # http://127.0.0.1:8790/
 
-It is built to the mock-up: the category is chosen in the header (`R3-UI-1`, one screen), the two
-hemispheres are always on screen, and the four steps are tabs along the bottom (`R3-UI-2`). What it
-serves is the project's own model, not a picture of it: 32,492 surface points and 180 Glasser areas
-a side, the 150 strongest of the 827 bridge fibres drawn between the hemispheres, and the run played
-day by day (`R3-VIEW-1..8`). The helper pathways it draws come from the real callosal wiring
-(`swat3_view.bridge_helpers`), weighted by how damaged each receiving area is.
+**It is the Brain SWAT viewer with the v3 layer on top** (owner's decision, 2026-12-30: a first
+version with its own cut-down renderer lost the look and feel of the viewer and was replaced).
+`swat3_template.html` is a copy of `viewer_template.html` plus the v3 layer, and the app is served by
+the same `CareService`, so nothing of the viewer is lost: the two hemispheres as their own 3D models
+on black, area outlines and names, the network view, the real bridge fibres and their strength, the
+time play with speed, colour-by, the spread risk, the therapy race, the healthy-side treatments, the
+AI plan and the function chart (`R3-VIEW-1..8`, `R3-KEEP-*`).
 
-Endpoints: `/api/patient` (simulate a disease's patient, about 35 s for Alzheimer's),
-`/api/plan` (one plan the clinician set by hand, about 2 s), `/api/suggest` + `/api/suggest/status`
-(the real search of `src/brain_model/suggest.py`, minutes, polled so the page stays usable).
+The v3 layer adds, and only adds:
+  * the category in the header, with the disease tab bar filtered to that category (`R3-UI-1`, one screen);
+  * the four steps as tabs along the bottom, which put their own section on top of the Clinic panel (`R3-UI-2`);
+  * "Suggest a plan", which runs the real search and can be put straight into the viewer's own plan controls.
+
+A step section that fails is caught and shown as a message, so a fault in the v3 layer can never take
+the brains down with it. A test asserts that the old `viewer_template.html` never gains the v3
+chrome, so the existing app on its own port stays exactly as it is.
+
+Endpoints: the viewer's own (`/api/simulate`, `/api/predict`, `/api/risk`, `/api/options`,
+`/api/healthy`, `/api/intake`, `/api/diseases`, `/api/disease/save`) plus `/api/suggest` +
+`/api/suggest/status` (the real search of `src/brain_model/suggest.py`, minutes, polled so the page
+stays usable).
 
 `R3-APP-1` Every disease is in category A, in category B, or named in `uncategorised()`. Epilepsy and
 the generic "spreading" profile are in neither yet, and a test enforces that none can quietly vanish.

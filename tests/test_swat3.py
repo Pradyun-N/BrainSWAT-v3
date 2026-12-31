@@ -46,14 +46,28 @@ def test_category_of_is_case_insensitive_and_safe():
     assert category_of("not a disease") is None
 
 
-def test_the_page_template_has_the_data_slot_and_the_four_steps():
+def test_the_page_is_the_viewer_with_the_v3_layer_on_top():
+    """The app must keep every part of the Brain SWAT viewer and add the v3 chrome, not replace it."""
     html = (ROOT / "src" / "brain_model" / "visualization" / "swat3_template.html").read_text(encoding="utf-8")
     assert "__BRAIN_DATA__" in html
-    for step in ("identify", "evaluate", "predict", "recommend"):
+    for step in ("identify", "evaluate", "predict", "recommend"):      # the four steps
         assert step in html
-    for control in ("Separate", "Together", "Play"):    # the views carried over from the viewer
-        assert control in html
-    assert "/api/suggest" in html and "/api/plan" in html
+    for part in ('id="cats"', 'id="stepbar"', "/api/suggest"):          # the v3 layer
+        assert part in html
+    for kept in ('data-view="separate"', 'data-view="together"', 'id="slider"', 'id="chart"',
+                 'id="show-network"', 'id="show-outlines"', 'id="show-names"', 'id="bridge"',
+                 'id="ai"', "/api/simulate", "/api/predict",
+                 "'/api/' + kind"):      # risk, options and healthy-side are called through this
+        # the viewer, unchanged
+        assert kept in html, f"the viewer lost {kept}"
+
+
+def test_the_v3_app_has_its_own_template_so_the_old_viewer_is_untouched():
+    folder = ROOT / "src" / "brain_model" / "visualization"
+    old = (folder / "viewer_template.html").read_text(encoding="utf-8")
+    new = (folder / "swat3_template.html").read_text(encoding="utf-8")
+    assert 'id="cats"' not in old, "the existing viewer must not gain the v3 chrome"
+    assert len(new) > len(old), "the v3 page is the viewer plus the v3 layer"
 
 
 def test_bridge_helpers_point_at_the_healthy_side():

@@ -1,22 +1,22 @@
 """BRAIN SWAT v3: the clinician-facing tool, as its own application.
 
     python scripts/swat3.py                      # starts on http://127.0.0.1:8790/
-    python scripts/swat3.py --port 8791 --no-open
 
-A SEPARATE app from scripts/explore.py, which is left exactly as it is. Built to the v3 mock-up:
-  * one screen; the disease CATEGORY is chosen in the header
-      A  detect, then strengthen   (Alzheimer's, Parkinson's, ALS)
-      B  restore the connection    (stroke, TBI, tumour, MS)
-  * the two hemispheres are always on screen: separate or together, with the real bridge fibres,
-    and the run can be played day by day;
-  * the four steps are tabs along the bottom: identify, evaluate, predict and simulate, recommend.
+A SEPARATE app from scripts/explore.py, which is left exactly as it is, on its own port.
 
-Everything it shows is this project's own model: the same meshes, the same 360 Glasser areas, the
-same simulation. "Suggest a plan" runs the real search in src/brain_model/suggest.py, so the app and
-`python scripts/suggest.py` give the same answer. Simulated tissue repair is off, so the output is
-function KEPT, never healing.
+It is the Brain SWAT viewer with the v3 layer on top, so NOTHING of the viewer is lost: the two
+hemispheres as their own 3D models on black, the area outlines and names, the network view, the real
+bridge fibres with their strength, the time play, the AI plan, the spread risk, the therapy race and
+the function chart. On top of that, from the v3 mock-up:
 
-It serves on this laptop only (127.0.0.1). Keep this window open; press Ctrl+C to stop.
+  * the disease CATEGORY in the header -- A detect, then strengthen (Alzheimer's, Parkinson's, ALS),
+    B restore the connection (stroke, TBI, tumour, MS) -- and the tab bar shows only that category;
+  * the four steps as tabs along the bottom: identify, evaluate, predict and simulate, recommend;
+  * "Suggest a plan", which runs the real search in src/brain_model/suggest.py and can be put
+    straight into the viewer's own plan controls.
+
+Simulated tissue repair is off, so the output is function KEPT, never healing.
+Serves on this laptop only (127.0.0.1). Keep this window open; press Ctrl+C to stop.
 """
 import argparse
 import json
@@ -34,79 +34,100 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from brain_model import diseases  # noqa: E402
+from brain_model.care_service import CareService  # noqa: E402
 from brain_model.patient import deep_merge  # noqa: E402
-from brain_model.planning import variant, with_targets  # noqa: E402
-from brain_model.simulation.outcome import healthy_reference, run_patient  # noqa: E402
 from brain_model.suggest import build_config, category_of, search_plan  # noqa: E402
-from brain_model.visualization.swat3_view import swat3_page, swat3_payload  # noqa: E402
+from brain_model.utils import load_config  # noqa: E402
+from brain_model.visualization.swat3_view import swat3_page, with_swat3  # noqa: E402
 
 LOCK = threading.Lock()          # one simulation at a time: they are CPU-bound
 JOBS: dict = {}                  # the suggestion searches, which take minutes
-WORKERS = max(1, min(4, (os.cpu_count() or 2) - 2))
+WORKERS = max(1, min(6, (os.cpu_count() or 2) - 2))
+UPLOADS = ROOT / "results" / "uploads"
 DEFAULTS = {"A": "alzheimers", "B": "stroke"}
 
 
-def patient_payload(disease: str, severity: float | None, days: int | None, config: str, care_file: str) -> dict:
-    """Simulate one disease's default patient and build everything the page needs (no meshes)."""
-    cfg, care, patient, profile = build_config(disease=disease, severity=severity, days=days,
-                                               config=config, care_file=care_file)
-    with LOCK:
-        payload = swat3_payload(cfg, profile, patient)
-    return payload
+def patient_args(request: dict) -> dict:
+    """The patient part of a request: a clicked area, a preset, or an uploaded patient."""
+    return {"area": request.get("area"), "severity": float(request.get("severity", 0.9)),
+            "disorder": request.get("disorder", "stroke"), "preset": request.get("preset") or None,
+            "overrides": request.get("overrides") or None, "patient": request.get("patient")}
 
 
-def handle_patient(request: dict, opts: dict) -> tuple[int, dict]:
-    disease = str(request.get("disease") or DEFAULTS["B"])
-    if diseases.get(disease) is None:
-        return 400, {"error": f"unknown disease '{disease}'"}
-    if category_of(disease) is None:
-        return 400, {"error": f"'{disease}' is in neither category yet (see brain_model.suggest.CATEGORY)"}
-    t0 = time.time()
-    sev = request.get("severity")
-    payload = patient_payload(disease, float(sev) if sev is not None else None,
-                              request.get("days"), opts["config"], opts["care"])
-    print(f"patient {disease}: {len(payload['meta']['care']['damage_map'])} damaged areas "
-          f"[{time.time() - t0:.1f} s]", flush=True)
-    return 200, payload
-
-
-def handle_plan(request: dict, opts: dict) -> tuple[int, dict]:
-    """One plan the clinician set by hand: simulate it and return its measures."""
-    disease = str(request.get("disease") or DEFAULTS["B"])
-    if diseases.get(disease) is None:
-        return 400, {"error": f"unknown disease '{disease}'"}
-    cfg, _, _, _ = build_config(disease=disease, severity=request.get("severity"),
-                                config=opts["config"], care_file=opts["care"])
-    mode = str(request.get("mode") or "physical")
-    mode_value = [m.strip() for m in mode.split("+")] if "+" in mode else mode
-    day = int(request.get("start_day") or 7)
-    plan = variant(cfg, therapy={"mode": mode_value, "start_day": day}, stimulation={"start_day": day})
-    area = request.get("area")
-    strength = float(request.get("strength") or 0.0)
-    if area and abs(strength) > 1e-6:
-        plan = with_targets(plan, [{"area": str(area), "strength": strength}])
+def timed(name: str, fn):
     t0 = time.time()
     with LOCK:
-        m, _ = run_patient(plan, healthy_reference(plan))
-    print(f"plan {disease}: {mode}, {area} {strength:+.2f}, day {day} -> kept "
-          f"{m['final_function'] * 100:.1f}%  [{time.time() - t0:.1f} s]", flush=True)
-    return 200, {"final_function": m["final_function"], "lowest_function": m["lowest_function"],
-                 "weekly_function": m["weekly_function"], "weeks_to_goal": m["weeks_to_goal"],
-                 "label": "MODEL"}
+        out = fn()
+    print(f"{name} [{time.time() - t0:.1f} s]", flush=True)
+    return 200, out
+
+
+def handle_predict(service: CareService, request: dict) -> tuple[int, dict]:
+    area = str(request.get("area", ""))
+    if not area.startswith(("L_", "R_")):
+        return 400, {"error": "area must be a full name like L_6d"}
+    with LOCK:
+        out = service.predict(area, float(request.get("severity", 0.9)), request.get("disorder", "stroke"))
+    return 200, out
+
+
+def handle_simulate(service: CareService, request: dict) -> tuple[int, dict]:
+    """One patient, every plan: the same call the viewer makes, plus the v3 meta."""
+    t0 = time.time()
+    kw = dict(**patient_args(request), start_day=request.get("start_day"),
+              judge=request.get("judge"), prediction=request.get("prediction"))
+    if service.cached(**kw):
+        payload = service.simulate(**kw)
+    else:
+        with LOCK:
+            payload = service.simulate(**kw)
+    care = payload["meta"]["care"]
+    print(f"simulate {care['patient'].get('epicentre')}: " +
+          ", ".join(f"{c['label'].split(':')[0]} keeps {c['measures']['final_function'] * 100:.1f}%"
+                    for c in payload["conditions"].values()) +
+          f"  [{time.time() - t0:.1f} s]", flush=True)
+    return 200, with_swat3(payload)
+
+
+def handle_intake(service: CareService, request: dict) -> tuple[int, dict]:
+    kind = request.get("kind")
+    data = dict(request)
+    if kind == "mask":
+        import base64
+        import re
+        name = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(request.get("filename", "mask.nii.gz")))[-80:]
+        if not name.endswith((".nii", ".nii.gz")):
+            return 400, {"error": "the lesion mask must be a .nii or .nii.gz file"}
+        UPLOADS.mkdir(parents=True, exist_ok=True)
+        path = UPLOADS / name
+        path.write_bytes(base64.b64decode(request.get("data_b64", "")))
+        data = {"path": str(path), "disorder": request.get("disorder", "stroke")}
+    with LOCK:
+        out = service.intake(kind, data)
+    return 200, out
+
+
+def handle_save_disease(request: dict) -> tuple[int, dict]:
+    path = diseases.save_custom(request)
+    prof = diseases.get(path.stem)
+    print(f"saved new disease {path}", flush=True)
+    return 200, {"name": prof["name"], "tab": prof["tab"], "tabs": diseases.tabs()}
 
 
 def handle_suggest(request: dict, opts: dict) -> tuple[int, dict]:
     """Start the real search in a background thread; the page polls /api/suggest/status."""
-    disease = str(request.get("disease") or DEFAULTS["B"])
+    disease = str(request.get("disease") or request.get("disorder") or DEFAULTS["B"])
     category = category_of(disease)
     if category is None:
-        return 400, {"error": f"'{disease}' is in neither category"}
+        return 400, {"error": f"'{disease}' is in neither category yet"}
     job_id = uuid.uuid4().hex[:8]
     JOBS[job_id] = {"log": "starting", "done": False, "failed": None, "result": None}
 
     def work() -> None:
         try:
-            cfg, care, _, profile = build_config(disease=disease, severity=request.get("severity"),
+            sev = request.get("severity")
+            cfg, care, _, profile = build_config(disease=disease,
+                                                 severity=float(sev) if sev is not None else None,
                                                  config=opts["config"], care_file=opts["care"])
 
             def progress(step: str, msg: str) -> None:
@@ -117,13 +138,12 @@ def handle_suggest(request: dict, opts: dict) -> tuple[int, dict]:
             with LOCK:
                 out = search_plan(cfg, care, profile, category, k=int(request.get("k") or 12),
                                   workers=WORKERS, quick=bool(request.get("quick")), progress=progress)
-            JOBS[job_id].update(result=out, done=True,
-                                log=f"done in {time.time() - t0:.0f} s")
+            JOBS[job_id].update(result=out, done=True, log=f"done in {time.time() - t0:.0f} s")
             b = out["what_it_buys"]
             print(f"suggest {job_id} {disease}: keeps {b['function_kept_percent']}%, "
                   f"{b['help_from_the_other_side_points']:+.1f} from the other side "
                   f"[{time.time() - t0:.0f} s]", flush=True)
-        except Exception as exc:                                  # shown in the page, not a crash
+        except Exception as exc:                            # shown in the page, not a crash
             JOBS[job_id].update(failed=f"{type(exc).__name__}: {exc}", done=False)
             print(f"suggest {job_id} failed: {exc}", flush=True)
 
@@ -138,7 +158,7 @@ def handle_status(request: dict) -> tuple[int, dict]:
     return 200, {k: job[k] for k in ("log", "done", "failed", "result")}
 
 
-def make_handler(first_page: str, opts: dict):
+def make_handler(first_page: str, service: CareService, opts: dict):
     class Handler(BaseHTTPRequestHandler):
         def _send(self, status: int, body: bytes, ctype: str) -> None:
             self.send_response(status)
@@ -159,8 +179,14 @@ def make_handler(first_page: str, opts: dict):
 
         def do_POST(self):  # noqa: N802
             routes = {
-                "/api/patient": lambda r: handle_patient(r, opts),
-                "/api/plan": lambda r: handle_plan(r, opts),
+                "/api/predict": lambda r: handle_predict(service, r),
+                "/api/simulate": lambda r: handle_simulate(service, r),
+                "/api/diseases": lambda r: (200, {"tabs": service.diseases()}),
+                "/api/intake": lambda r: handle_intake(service, r),
+                "/api/risk": lambda r: timed("risk", lambda: service.risk(**patient_args(r))),
+                "/api/options": lambda r: timed("options", lambda: service.options(WORKERS, **patient_args(r))),
+                "/api/healthy": lambda r: timed("healthy side", lambda: service.healthy_side(WORKERS, **patient_args(r))),
+                "/api/disease/save": handle_save_disease,
                 "/api/suggest": lambda r: handle_suggest(r, opts),
                 "/api/suggest/status": handle_status,
             }
@@ -194,26 +220,51 @@ def main() -> None:
     ap.add_argument("--port", type=int, default=8790)
     ap.add_argument("--category", choices=["A", "B"], default="B", help="which category opens first")
     ap.add_argument("--disease", default=None)
-    ap.add_argument("--severity", type=float, default=None)
-    ap.add_argument("--days", type=int, default=None)
     ap.add_argument("--config", default=str(ROOT / "configs" / "hcp_refined.yaml"))
     ap.add_argument("--care", default=str(ROOT / "configs" / "care.yaml"))
+    ap.add_argument("--with-repair", action="store_true",
+                    help="also simulate tissue repair (the earlier version); default = function kept only")
     ap.add_argument("--no-open", action="store_true")
+    ap.add_argument("--no-warm", action="store_true", help="do not pre-simulate the other diseases")
     args = ap.parse_args()
 
     os.chdir(ROOT)   # config paths (data/processed/hcp_brain.npz) are relative to the project
     opts = {"config": args.config, "care": args.care}
+    base = load_config(args.config)
+    care = load_config(args.care)
+    if not args.with_repair:
+        care = deep_merge(care, load_config(ROOT / "configs" / "retain.yaml"))
+        print("Function-kept mode: simulated repair is off (use --with-repair for the earlier version).",
+              flush=True)
+    # the frozen AI Help Predictor learned recovery WITH repair, so it is not used in this mode
+    service = CareService(base, care, **({} if args.with_repair else {"model_file": Path("none")}))
     disease = args.disease or DEFAULTS[args.category]
-    print(f"Brain SWAT v3. Retained-function mode: simulated repair is off, so the output is "
-          f"function KEPT.\nPreparing the first patient ({disease}) ...", flush=True)
-    payload = patient_payload(disease, args.severity, args.days, args.config, args.care)
-    cfg, _, _, _ = build_config(disease=disease, severity=args.severity, days=args.days,
-                               config=args.config, care_file=args.care)
+    print(f"Preparing the first patient ({disease}) ...", flush=True)
+    prof = diseases.get(disease)
+    payload = service.simulate(area=prof.get("default_area"), severity=float(prof.get("severity", 0.9)),
+                              disorder=disease)
+    cfg, _ = service.config_for(area=prof.get("default_area"),
+                               severity=float(prof.get("severity", 0.9)), disorder=disease)
     page = swat3_page(cfg, payload)
+
+    if not args.no_warm:
+        def warm() -> None:     # pre-simulate the other diseases so switching is instant
+            t0 = time.time()
+            for t in service.diseases():
+                if category_of(t["name"]) is None:
+                    continue
+                try:
+                    if service.warm_tabs(names=[t["name"]], lock=LOCK):
+                        print(f"warmed: {t['tab']}  [{time.time() - t0:.0f} s]", flush=True)
+                except Exception as exc:
+                    print(f"could not warm {t['tab']}: {exc}", flush=True)
+            print("Every disease in both categories is ready.", flush=True)
+        threading.Thread(target=warm, daemon=True).start()
+
     port = free_port(args.port)
-    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(page, opts))
+    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(page, service, opts))
     print(f"Ready at http://127.0.0.1:{port}/\n"
-          f"Pick the category in the header, then walk the four tabs along the bottom.\n"
+          f"Category in the header, the four steps along the bottom, everything else as in the viewer.\n"
           f"Keep this window open. Press Ctrl+C to stop.", flush=True)
     if not args.no_open:
         webbrowser.open(f"http://127.0.0.1:{port}/")
