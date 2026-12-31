@@ -43,6 +43,9 @@ RIGHT = {b for _, b in PAIRS}
 
 def wait_for_download(max_min: int = 90) -> None:
     st = ROOT / "results" / "downloads" / "status.json"
+    ready = sorted((DS / "derivatives").glob("sub-*/eeg/*.set")) if DS.exists() else []
+    if len(ready) >= 80:          # the recordings are already on disk; the status file may be about
+        return                    # a later download (it is shared by every fetch script)
     t0 = time.time()
     while time.time() - t0 < max_min * 60:
         if st.exists() and json.loads(st.read_text()).get("ds004504", {}).get("state") == "complete":

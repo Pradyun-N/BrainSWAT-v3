@@ -219,6 +219,53 @@ app and the command line can never disagree.
 `R3-APP-3` When the search finds almost nothing (as it does for category A today), the app says so on
 the screen instead of showing a flattering number.
 
+## 10. Real people to compare a patient with (built 2026-12-30)
+
+The owner asked for reference data from the web for both categories, so that when a new patient's data
+arrives it can be laid over real people and the extent of the damage read off; and for a training set
+and a testing set, so we can say how accurately the prediction works.
+
+**Cohorts on disk** (all open, no access request; they live in `external/`, are never edited and never
+committed): ABIDE controls, 475 healthy brains with 360-area resting signals; the Aphasia Recovery
+Cohort, 161 stroke patients with a real language score (WAB-AQ); OpenNeuro ds004504, 88 people's
+resting EEG with a memory score (36 Alzheimer's, 23 frontotemporal, 29 healthy); OpenNeuro ds005874
+(36 motor neurone disease, 23 controls) still downloading.
+
+`R3-REF-1` A patient is never compared with a band they helped build. People are split into a training
+half and a testing half by a hash of their own id (`src/brain_model/reference.py`, 30% held back), so
+the split is the same on every machine and in every run, and the bands use the training half only.
+`R3-REF-2` The comparison a doctor reads is four plain numbers: how closely this brain's left-right
+pattern follows a healthy brain, how closely it follows a real patient's, how many of the 180 area
+pairs sit below the healthy band (the extent), and where the patient falls among healthy people (0-100).
+`R3-REF-3` Every accuracy number is measured on the testing half and printed next to a control
+(a shuffled-label model, lesion size alone, or always guessing the average):
+`results/reference/accuracy.md`, from `python scripts/evaluate_reference.py`.
+`R3-REF-4` Where two cohorts come from different studies, the report says so on the same line as the
+score, because part of such a score is telling the studies apart rather than the brains.
+`R3-REF-5` Areas a scan could not measure stay missing. They are never filled in.
+
+**What the first run found** (held-out people only):
+
+| Question | Result | Control |
+|---|---|---|
+| Stroke patient or healthy brain? (fMRI) | AUC 0.999 | shuffled labels 0.548 — but the two cohorts are different studies, so this is an upper bound |
+| More affected or less affected, within ARC only? | AUC 0.716 | shuffled labels 0.470 |
+| "Area pairs below the healthy band", the number on screen | AUC 0.949; 39% of areas for patients vs 8% for healthy | — |
+| How much language is kept (WAB-AQ) | R² 0.153 from the twin pattern; lesion size alone 0.422 | guessing the average −0.093 |
+| Dementia or healthy, from resting EEG (category A) | AUC 0.893 | shuffled labels 0.503 |
+| Alzheimer's or healthy, from resting EEG | AUC 0.836 | shuffled labels 0.411 |
+| Memory score (MMSE) from EEG | R² 0.292, ±3.9 points | guessing the average −0.148, ±5.2 points |
+
+Honest reading: the left-right pattern tells patients from healthy people and sorts the more affected
+from the less affected, but for *how much language is kept* the size of the lesion is still the better
+single predictor, and adding the pattern to it did not help on this split. That is written down rather
+than hidden.
+
+`R3-REF-6` The app shows this under step 2 (Evaluate), "Compared with real people", from
+`/api/reference`; one patient at a time can be laid over the band with
+`python scripts/overlay_patient.py <scan>`. For the first ARC patient: r = 0.54 against 0.65 for
+healthy people, 37% of measured area pairs below the healthy band, 9th percentile among healthy people.
+
 ---
 
 ## 7. Still open
@@ -227,4 +274,5 @@ the screen instead of showing a flattering number.
 `R3-TODO-2` The outcome measure for category B: our only real one is language, not movement.
 `R3-TODO-3` Which existing results carry over and which must be re-run for the narrowed question.
 `R3-TODO-4` Whether drug repurposing (the mentor's suggestion) is in this project or future work.
+`R3-TODO-6` A movement outcome for category B is now downloading (19 + 16 + 14 stroke patients with Fugl-Meyer and ARAT scores), which would answer `R3-TODO-2`.
 `R3-TODO-5` Fair date, proposal deadline, and whether a safety review must come first.

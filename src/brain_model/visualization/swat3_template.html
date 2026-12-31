@@ -1790,7 +1790,54 @@ requestAnimationFrame(loop);
 const S3 = (M.swat3 || { categories: [], category_of: {} });
 const STEPS = [['identify', '1 · Identify'], ['evaluate', '2 · Evaluate'],
                ['predict', '3 · Predict and simulate'], ['recommend', '4 · Recommend']];
-const V3 = { step: 'identify', suggestion: null, searching: false, log: '', cat: null };
+const V3 = { step: 'identify', suggestion: null, searching: false, log: '', cat: null,
+             reference: null, refFor: null };
+
+// ---- real people to compare with (results/reference, built by scripts/build_reference.py) ----
+function v3Reference() {
+  const key = String((M.care.disease || {}).name || AI.disorder || '');
+  if (V3.refFor === key) return;              // asked already for this disease (keep the last answer)
+  V3.refFor = key;
+  fetch('/api/reference', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ disorder: key }) })
+    .then(r => r.json()).then(j => { V3.reference = j; if (V3.refFor === key) renderAI(); })
+    .catch(e => { V3.reference = { ready: false, note: 'the reference cohorts could not be read' }; });
+}
+
+function v3RefBlock() {
+  const r = V3.reference;
+  if (!r) return '<div class="m">Looking up the real people to compare with &hellip;</div>';
+  if (!r.ready) return '<div class="m">' + esc(r.note || 'no reference cohorts yet') + '</div>';
+  const pct = v => (v == null ? '&mdash;' : v.toFixed(2));
+  let h = '<table style="margin-top:6px"><tr><th>real people</th><th class="n">how many</th>' +
+    '<th class="n">left-right correlation</th></tr>' +
+    '<tr><td>healthy brains</td><td class="n">' + r.healthy_people + '</td><td class="n">r = ' +
+    pct(r.healthy_mean_twin_r) + '</td></tr>';
+  if (r.patient_people) h += '<tr><td>people with this kind of damage</td><td class="n">' +
+    r.patient_people + '</td><td class="n">' +
+    (r.patient_mean_twin_r == null ? 'from EEG' : 'r = ' + pct(r.patient_mean_twin_r)) + '</td></tr>';
+  h += '</table>';
+  if (r.patient_note) h += '<div class="m">' + esc(r.patient_note) + '</div>';
+  if (r.patient) {
+    const p = r.patient;
+    h += '<table style="margin-top:6px"><tr><th>this patient, laid over them</th><th class="n"></th></tr>' +
+      '<tr><td>left-right correlation</td><td class="n">r = ' + pct(p.mean_twin_r) + '</td></tr>' +
+      '<tr><td>follows a healthy pattern</td><td class="n">r = ' + pct(p.follows_a_healthy_brain) + '</td></tr>' +
+      (p.follows_a_real_patient == null ? '' :
+        '<tr><td>follows a real patient&rsquo;s pattern</td><td class="n">r = ' +
+        pct(p.follows_a_real_patient) + '</td></tr>') +
+      '<tr><td>area pairs below the healthy band</td><td class="n">' + p.areas_below_healthy_band +
+      ' (' + p.extent_percent.toFixed(0) + '%)</td></tr>' +
+      '<tr><td>among healthy people</td><td class="n">' + p.wellness_percentile.toFixed(0) +
+      ' out of 100</td></tr></table>';
+  } else {
+    h += '<div class="m">A real scan laid over this band gives the extent of the damage: send it to ' +
+      '/api/reference, or run <code>python scripts/overlay_patient.py &lt;scan&gt;</code>. ' +
+      'The bands are built from the training half of each cohort only; ' +
+      'results/reference/accuracy.md says how well they sort people the model never saw.</div>';
+  }
+  return h;
+}
 {
   const q = new URLSearchParams(location.search);
   if (STEPS.some(([k]) => k === q.get('step'))) V3.step = q.get('step');
@@ -1887,7 +1934,9 @@ function v3Evaluate() {
         kept(m.final_function) + '</td><td class="n">' + kept(m.lowest_function) + '</td><td class="n">' +
         (cb == null ? '—' : (cb >= 0 ? '+' : '') + cb.toFixed(1)) + '</td></tr>'; }).join('') + '</table>';
   h += '<div class="m">Kept = the job in the last two weeks, against the same brain with no damage. ' +
-    'The split-brain row is the control. The chart at the bottom is the same thing week by week.</div></div>';
+    'The split-brain row is the control. The chart at the bottom is the same thing week by week.</div>';
+  v3Reference();
+  h += '<h4 style="margin-top:10px">Compared with real people</h4>' + v3RefBlock() + '</div>';
   return h;
 }
 

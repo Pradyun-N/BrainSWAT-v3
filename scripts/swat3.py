@@ -127,6 +127,67 @@ def handle_intake(service: CareService, request: dict) -> tuple[int, dict]:
     return 200, out
 
 
+def handle_reference(request: dict) -> tuple[int, dict]:
+    """Where a patient sits among REAL people: the reference bands from scripts/build_reference.py.
+
+    With no patient data it returns the cohorts themselves (how many people, the typical left-right
+    correlation, the band's middle line per area), which is what the page draws behind the patient.
+    Given `profile` (180 twin values) or `scan` (a path under external/), it lays that patient over.
+    """
+    import numpy as np
+
+    from brain_model.reference import compare, load_band, twin_profile
+    folder = ROOT / "results" / "reference"
+    if not (folder / "healthy.npz").exists():
+        return 200, {"ready": False,
+                     "note": "no reference bands yet: run python scripts/build_reference.py"}
+    healthy = load_band(folder / "healthy.npz")
+    disease = str((request.get("patient") or {}).get("disorder") or request.get("disorder") or "stroke")
+    name = "stroke" if category_of(disease) == "B" else "alz"
+    cohort = load_band(folder / f"{name}.npz") if (folder / f"{name}.npz").exists() else None
+    out = {"ready": True, "cohort": name, "disease": disease,
+           "healthy_people": healthy["n_people"],
+           "healthy_mean_twin_r": float(np.tanh(np.nanmean(healthy["mean"]))),
+           "healthy_median_per_area": [None if not np.isfinite(v) else float(v)
+                                       for v in np.tanh(healthy["p50"])],
+           "healthy_low_per_area": [None if not np.isfinite(v) else float(v)
+                                    for v in np.tanh(healthy["p10"])]}
+    if cohort is not None and len(cohort["mean"]) == len(healthy["mean"]):
+        out["patient_people"] = cohort["n_people"]
+        out["patient_mean_twin_r"] = float(np.tanh(np.nanmean(cohort["mean"])))
+        out["patient_median_per_area"] = [None if not np.isfinite(v) else float(v)
+                                          for v in np.tanh(cohort["p50"])]
+    elif cohort is not None:
+        # category A's cohort is resting EEG, so its measures are not the 180 area pairs
+        out["patient_people"] = cohort["n_people"]
+        out["patient_note"] = (f"{cohort['n_people']} people measured from resting EEG "
+                               f"({cohort['areas']} measures each), not from the 180 area pairs")
+    profile = request.get("profile")
+    scan = request.get("scan")
+    if profile is None and scan:
+        path = (ROOT / str(scan)).resolve()
+        if not str(path).startswith(str((ROOT / "external").resolve())) or not path.exists():
+            return 400, {"error": "the scan must be a file inside external/"}
+        with np.load(path, allow_pickle=True) as d:
+            if "ts" not in d.files:
+                return 400, {"error": "that file holds no area signals (`ts`)"}
+            profile = twin_profile(d["ts"]).tolist()
+    if profile is not None:
+        p = np.array([np.nan if v is None else float(v) for v in profile], float)
+        vs_h = compare(p, healthy, healthy)
+        out["patient"] = {
+            "mean_twin_r": vs_h["mean_twin_r"],
+            "follows_a_healthy_brain": vs_h["correlation_with_cohort"],
+            "areas_below_healthy_band": vs_h["areas_below_healthy_band"],
+            "extent_percent": vs_h["extent_percent"],
+            "wellness_percentile": vs_h["wellness_percentile"],
+            "areas_compared": vs_h["areas_compared"],
+            "twin_r_per_area": [None if not np.isfinite(v) else float(v) for v in np.tanh(p)]}
+        if cohort is not None and len(cohort["mean"]) == len(p):
+            out["patient"]["follows_a_real_patient"] = compare(p, cohort, healthy)["correlation_with_cohort"]
+    return 200, out
+
+
 def handle_save_disease(request: dict) -> tuple[int, dict]:
     path = diseases.save_custom(request)
     prof = diseases.get(path.stem)
@@ -205,6 +266,7 @@ def make_handler(first_page: str, service: CareService):
                 "/api/options": lambda r: timed("options", lambda: service.options(WORKERS, **patient_args(r))),
                 "/api/healthy": lambda r: timed("healthy side", lambda: service.healthy_side(WORKERS, **patient_args(r))),
                 "/api/disease/save": handle_save_disease,
+                "/api/reference": handle_reference,
                 "/api/suggest": lambda r: handle_suggest(service, r),
                 "/api/suggest/status": handle_status,
             }

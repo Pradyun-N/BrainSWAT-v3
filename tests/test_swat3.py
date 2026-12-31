@@ -52,7 +52,8 @@ def test_the_page_is_the_viewer_with_the_v3_layer_on_top():
     assert "__BRAIN_DATA__" in html
     for step in ("identify", "evaluate", "predict", "recommend"):      # the four steps
         assert step in html
-    for part in ('id="cats"', 'id="stepbar"', "/api/suggest"):          # the v3 layer
+    for part in ('id="cats"', 'id="stepbar"', "/api/suggest",
+                 "/api/reference", "Compared with real people"):        # the v3 layer
         assert part in html
     for kept in ('data-view="separate"', 'data-view="together"', 'id="slider"', 'id="chart"',
                  'id="show-network"', 'id="show-outlines"', 'id="show-names"', 'id="bridge"',
@@ -83,3 +84,17 @@ def test_bridge_helpers_point_at_the_healthy_side():
     assert all(h["reaches"] and all(r.startswith("L_") for r in h["reaches"]) for h in helpers)
     assert all(h["route"] in ("direct", "two-step", "twin") for h in helpers)
     assert abs(sum(h["share"] for h in helpers) - 1.0) < 0.5         # shares are a share of the total
+
+
+def test_a_scan_from_outside_external_is_refused():
+    """The reference overlay reads patient scans only from external/, never anywhere else on disk."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("swat3_app", ROOT / "scripts" / "swat3.py")
+    app = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(app)
+    status, body = app.handle_reference({"disorder": "stroke", "scan": "../secrets.npz"})
+    assert status in (400, 200)
+    if status == 400:
+        assert "external" in body["error"]
+    else:                      # no bands built yet on this machine: it must say so, not guess
+        assert body["ready"] is False
