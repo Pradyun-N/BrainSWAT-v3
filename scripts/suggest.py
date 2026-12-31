@@ -7,7 +7,8 @@ Category A (R3-GRP-2, "detect then strengthen"): how much function the patient K
     later each Braak stage is reached, when the healthy side is stimulated -- against no plan,
     standard care (memory training) and the split brain (control).
 Category B (R3-GRP-3, "restore the connection"): where to stimulate on the healthy side, how strongly,
-    with which practice and from which day, to reach the movement/language goal soonest.
+    with which practice and from which day, to KEEP the most function -- and to climb back the most
+    from the worst week -- against the same controls.
 
 The answer is a SEARCH over the two-hemisphere model, not a trained predictor: every setting offered
 is really simulated, and each one is compared with the controls. Output is one JSON the interface
@@ -42,9 +43,25 @@ B_START_DAYS = [3, 7, 14, 30, 60, 90]
 MONTH = 30.0
 
 
+def improvement(r: dict) -> float:
+    """How much the job CLIMBS BACK from its worst week, in points (owner's decision, 2026-12-30).
+
+    Simulated tissue repair is off, so this is not healing: it is the undamaged tissue and the
+    corpus callosum taking the job back on after the damage has done its worst.
+    """
+    return round((r["final_function"] - r.get("lowest_function", r["final_function"])) * 100, 1)
+
+
 def plan_rank(category: str):
-    """Category B wants the goal reached soonest; category A wants the most function kept."""
-    if category == "B":
+    """Both categories are ranked on what the owner asked for on 2026-12-30: the most function KEPT,
+    then the least bad worst week. The climb back from the worst week is REPORTED, not ranked: a plan
+    that crashes and recovers to the same place as one that never fell is not the better plan.
+
+    'Weeks to the goal' is deliberately NOT used. With tissue repair off (configs/retain.yaml) the
+    job never climbs back to the goal, so every plan ties at 'never reached' and the ranking would
+    be decided by nothing. The old rank_key is kept for runs made with repair switched on.
+    """
+    if category == "with-repair":
         return rank_key
     return lambda r: (-r["final_function"], -r.get("lowest_function", 0.0))
 
@@ -166,6 +183,14 @@ def main() -> int:
     compare = {
         "suggested": suggested,
         "standard_care": variant(cfg, therapy={"mode": "physical"}),
+        # THE FAIR CONTROL (found 2026-12-30). Function is scored only on hours with no practice and
+        # no recent practice, so a plan WITH practice is scored on fewer, differently placed hours
+        # than a plan without it. Measured penalty: about 2 points, and it is still there when the
+        # practice input is turned down to zero, so it is the scoring mask, not the practice.
+        # This control goes through the same practice hours with no input at all, so it loses exactly
+        # the same hours from the score and can be compared with the suggestion honestly.
+        "no_plan_same_hours": variant(cfg, therapy={"mode": "physical", "strength": 0.0},
+                                      stimulation={"targets": []}),
         "standard_target": with_targets(variant(cfg, therapy={"mode": "physical"}),
                                         [{"area": std["area"], "strength": std["strength"]}]),
         "no_plan": without_care(cfg),
@@ -176,19 +201,36 @@ def main() -> int:
     for key, plan in compare.items():
         m, stages = stage_days(cfg, profile, plan)
         results[key] = {"final_function": m["final_function"], "lowest_function": m["lowest_function"],
+                        "improvement_points": improvement(m),
                         "weeks_to_goal": m["weeks_to_goal"],
                         "physical_reps_to_goal": m["physical_reps_to_goal"],
                         "weekly_function": m["weekly_function"], "stage_day": stages}
         print(f"          {key:16s} kept {m['final_function'] * 100:5.1f}%  "
-              f"weeks to goal {m['weeks_to_goal']}", flush=True)
+              f"worst week {m['lowest_function'] * 100:5.1f}%  "
+              f"climb back {improvement(m):+5.1f} points", flush=True)
 
-    rec, ref = results["suggested"], results["no_plan"]
+    rec, ref = results["suggested"], results["no_plan_same_hours"]
+    # The three measures the owner asked for on 2026-12-30: function KEPT, how much of it the other
+    # side supports, and how much the job climbs back from its worst week.
     bought = {"months_later_per_stage": months_later(rec["stage_day"], ref["stage_day"]),
-              "function_kept_points": round((rec["final_function"] - ref["final_function"]) * 100, 1),
+              "function_kept_percent": round(rec["final_function"] * 100, 1),
+              "function_kept_points_vs_no_plan_same_hours": round((rec["final_function"] - ref["final_function"]) * 100, 1),
               "vs_standard_care_points": round((rec["final_function"] - results["standard_care"]["final_function"]) * 100, 1),
-              "help_from_the_other_side_points": round((rec["final_function"] - results["split_brain"]["final_function"]) * 100, 1)}
-    if args.category == "B" and rec["weeks_to_goal"] and results["standard_care"]["weeks_to_goal"]:
+              "help_from_the_other_side_points": round((rec["final_function"] - results["split_brain"]["final_function"]) * 100, 1),
+              "improvement_points": rec["improvement_points"],
+              "improvement_points_vs_no_plan_same_hours": round(rec["improvement_points"] - ref["improvement_points"], 1),
+              "improvement_from_the_other_side_points": round(rec["improvement_points"] - results["split_brain"]["improvement_points"], 1),
+              "worst_week_percent": round(rec["lowest_function"] * 100, 1),
+              "function_kept_points_vs_no_therapy_at_all": round(
+                  (rec["final_function"] - results["no_plan"]["final_function"]) * 100, 1),
+              "note_on_the_controls": ("'no plan, same hours' is the fair comparison: it loses the same "
+                                       "practice hours from the score. 'no therapy at all' is scored on "
+                                       "every hour, which flatters it by about 2 points.")}
+    if rec["weeks_to_goal"] and results["standard_care"]["weeks_to_goal"]:
         bought["weeks_sooner_than_standard_care"] = results["standard_care"]["weeks_to_goal"] - rec["weeks_to_goal"]
+    else:
+        bought["weeks_to_goal"] = ("not used: with tissue repair off the job never returns to the goal, "
+                                   "so no plan reaches it and the measure says nothing")
     nums = [v for v in bought["months_later_per_stage"].values() if isinstance(v, (int, float))]
     bought["months_later_overall"] = round(float(np.mean(nums)), 2) if nums else None
 
@@ -206,9 +248,14 @@ def main() -> int:
                        "not established treatment."]}
     (out_dir / "suggestion.json").write_text(json.dumps(out, indent=1, default=float), encoding="utf-8")
     print(f"\nSUGGESTED {best_dose['plan']}, on {area} {float(strength):+.2f}, from day {start_day}")
-    print(f"BUYS      {bought['months_later_overall']} months later per Braak stage, "
-          f"{bought['function_kept_points']:+.1f} points of function kept vs no plan, "
-          f"{bought['help_from_the_other_side_points']:+.1f} of that from the other side")
+    print(f"KEEPS     {bought['function_kept_percent']:.1f}% of the job "
+          f"({bought['function_kept_points_vs_no_plan']:+.1f} vs no plan, "
+          f"{bought['help_from_the_other_side_points']:+.1f} of it from the other side)")
+    print(f"IMPROVES  {bought['improvement_points']:+.1f} points back from the worst week "
+          f"({bought['improvement_points_vs_no_plan']:+.1f} vs no plan, "
+          f"{bought['improvement_from_the_other_side_points']:+.1f} of it from the other side)")
+    if bought['months_later_overall'] is not None:
+        print(f"DELAYS    {bought['months_later_overall']} months per Braak stage")
     print(f"Saved {out_dir / 'suggestion.json'}")
     return 0
 

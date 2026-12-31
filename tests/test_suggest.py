@@ -39,15 +39,41 @@ def test_category_a_breaks_ties_on_the_worst_week():
     assert sorted(rows, key=rank)[0]["lowest_function"] == 0.31
 
 
-def test_category_b_prefers_reaching_the_goal_soonest():
-    """B keeps the project's existing ranking: the goal reached first wins."""
+def test_both_categories_are_ranked_on_function_kept_not_weeks_to_the_goal():
+    """Owner's decision, 2026-12-30: with repair off nothing reaches the goal, so category B is
+    ranked like A -- on function kept, then on the climb back from the worst week."""
     s = _suggest()
     rank = s.plan_rank("B")
-    slow = row(weeks_to_goal=20, physical_reps_to_goal=60000.0, final_function=0.9)
+    keeps_more = row(final_function=0.57, lowest_function=0.40, weeks_to_goal=None)
+    reaches_goal = row(final_function=0.52, lowest_function=0.50, weeks_to_goal=11,
+                       physical_reps_to_goal=30000.0)
+    assert sorted([reaches_goal, keeps_more], key=rank)[0] is keeps_more
+    assert s.plan_rank("A")([keeps_more][0]) == rank(keeps_more)
+
+
+def test_a_plan_that_never_fell_beats_one_that_crashed_and_came_back():
+    """The climb back is reported, not ranked: ending in the same place after a crash is not better."""
+    s = _suggest()
+    rank = s.plan_rank("B")
+    flat = row(final_function=0.50, lowest_function=0.49)          # never dropped
+    climbed = row(final_function=0.50, lowest_function=0.30)       # dropped hard, came back
+    assert sorted([flat, climbed], key=rank)[0] is flat
+    assert s.improvement(climbed) > s.improvement(flat)            # but its climb back is still shown
+
+
+def test_improvement_is_the_points_won_back_from_the_worst_week():
+    s = _suggest()
+    assert s.improvement(row(final_function=0.569, lowest_function=0.398)) == 17.1
+    assert s.improvement(row(final_function=0.40, lowest_function=0.40)) == 0.0
+
+
+def test_the_old_with_repair_ranking_is_still_available():
+    """Runs made with tissue repair switched on can still be ranked by weeks to the goal."""
+    s = _suggest()
+    rank = s.plan_rank("with-repair")
     fast = row(weeks_to_goal=11, physical_reps_to_goal=30000.0, final_function=0.8)
     never = row(weeks_to_goal=None, final_function=0.95)
-    assert sorted([slow, never, fast], key=rank)[0] is fast
-    assert sorted([slow, never, fast], key=rank)[-1] is never
+    assert sorted([never, fast], key=rank)[0] is fast
 
 
 def test_months_later_is_positive_when_the_stage_is_reached_later():

@@ -156,6 +156,22 @@ brain**, keeping the full runs, so `what_it_buys` can report points of function 
 number carrying `label: "MODEL"`. Ranking differs by category: B ranks by reaching the goal soonest
 (the project's existing `rank_key`), A by the most function kept, then by the worst week.
 
+`R3-SIM-7` **The success measure for both categories is function KEPT, how much of it the other side
+supports, and how much the job climbs back from its worst week** (owner's decision, 2026-12-30).
+"Weeks to the goal" is not used: with tissue repair off the job never returns to the goal, so every
+plan ties at "never reached" and the measure decides nothing. The climb back is reported but NOT
+ranked on -- a plan that crashes and recovers to the same place as one that never fell is not better.
+Fugl-Meyer stays on the category-B screen as a clearly marked gap (`R3-TODO-2`).
+
+`R3-SIM-8` **The controls must be scored on the same hours as the plan.** Function is scored only on
+hours with no practice and no recent practice, so a plan with practice loses hours from its score
+that a plan without practice keeps. Measured on the stroke patient: practice came out 2.09 points
+BELOW no therapy at all, against a seed-to-seed spread of 0.05 points -- and the gap was still there
+with the practice input turned down to **zero** (52.26% vs 54.54%), while raising the input to 2.0
+slightly raised function (52.69%). So it is the scoring mask, not the practice. Every comparison now
+runs against `no_plan_same_hours`: the same practice hours with no input at all.
+`scripts/check_practice.py` is the check; rerun it after any change to scoring.
+
 `R3-SIM-6` **A first, deliberately small search on category A (6 healthy areas, 180 days, severity
 0.60) found almost nothing to recommend**: the best plan kept only +0.2 points of function more than
 no plan at all and moved no Braak stage, while cutting the corpus callosum cost 12.5 points. The full
