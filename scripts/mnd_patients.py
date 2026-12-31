@@ -108,7 +108,8 @@ def plan(cohort: str, all_sessions: bool) -> list[dict]:
                          "group": str(row.get(spec["group"], "")),
                          "extra": {k: row.get(k, "") for k in spec.get("extra", ())},
                          "out": str(out), "work": str(ROOT / (spec["out"] + "_work")),
-                         "t1_same_session": bool(same)})
+                         # with no session folders there is only one visit, so the anatomy is its own
+                         "t1_same_session": bool(same) or ses == "ses-only"})
             if not all_sessions:
                 break
     return jobs
