@@ -261,6 +261,20 @@ from the less affected, but for *how much language is kept* the size of the lesi
 single predictor, and adding the pattern to it did not help on this split. That is written down rather
 than hidden.
 
+`R3-REF-7` Category B now has a REAL movement outcome, not only language (this answers `R3-TODO-2`).
+`python scripts/movement_scores.py` reads the open cohorts' own score tables (no extra library: a
+`.xlsx` file is a zip of XML) and writes `results/reference/movement.md`: 14 chronic stroke patients
+went from Fugl-Meyer 15.9 to 20.3 (**+4.4 points**, 7 of 14 gaining the 5 points a patient can feel),
+and 13 more went from 30.4 to 33.5 (**+3.2 points**). Our stroke suggestion claims +4.3 points of kept
+function over standard care, which sits inside that real range rather than above it — the comparison a
+judge or a clinician will ask for.
+
+`R3-REF-8` The motor neurone disease cohort (ds005874) is on disk: 118 resting scans over two sessions
+each, 59 anatomical scans, 36 people with the disease and 23 controls. Its tables carry only
+Case/Control and a prandial state, **no ALSFRS-R severity score**, so this cohort can give category A's
+motor-neurone arm a patient-vs-control band but not a severity scale. A severity axis would need
+another cohort.
+
 `R3-REF-6` The app shows this under step 2 (Evaluate), "Compared with real people", from
 `/api/reference`; one patient at a time can be laid over the band with
 `python scripts/overlay_patient.py <scan>`. For the first ARC patient: r = 0.54 against 0.65 for

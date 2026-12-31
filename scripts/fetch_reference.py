@@ -78,6 +78,25 @@ def get_figshare(name: str, spec: dict, scores_only: bool) -> None:
     set_status(name, state="done", done=len(wanted), total=len(wanted))
 
 
+def mind_keep(key: str) -> bool:
+    """ds007857 (MiND): the PLACEBO session only - the other sessions are under a drug, which would
+    change the resting signal for a reason that has nothing to do with memory."""
+    low = key.lower()
+    if low.endswith((".tsv", ".json", ".txt", "readme", "changes")):
+        return True
+    if "/code/" in low:
+        return False
+    if "ses-placebo" not in low and "/ses-" in low:
+        return False
+    return low.endswith("_t1w.nii.gz") or ("task-rest" in low and low.endswith("_bold.nii.gz"))
+
+
+def ad_eeg_keep(key: str) -> bool:
+    """ds006036: the eyes-open EEG companion to ds004504, scored tables and all."""
+    low = key.lower()
+    return low.endswith((".tsv", ".json", ".txt", ".set", ".fdt", "readme", "changes"))
+
+
 def mnd_keep(key: str) -> bool:
     """ds005874: the resting scans, the anatomy and the tables. Task scans are not used."""
     low = key.lower()
@@ -110,13 +129,17 @@ def main() -> int:
                     help="only the clinical score tables (seconds, enough to build the bands)")
     ap.add_argument("--only", nargs="*", default=None)
     args = ap.parse_args()
-    want = set(args.only) if args.only else {"mnd", *FIGSHARE_SETS}
+    want = set(args.only) if args.only else {"mnd", "mind", "adeeg2", *FIGSHARE_SETS}
 
-    if "mnd" in want:
+    for name, ds, keep in (("mnd", "ds005874", mnd_keep),
+                           ("adeeg2", "ds006036", ad_eeg_keep),
+                           ("mind", "ds007857", mind_keep)):
+        if name not in want:
+            continue
         try:
-            get_openneuro("mnd", "ds005874", mnd_keep, args.scores_only)
+            get_openneuro(name, ds, keep, args.scores_only)
         except Exception as exc:
-            log(f"mnd failed: {exc}")
+            log(f"{name} failed: {exc}")
     for name, spec in FIGSHARE_SETS.items():
         if name not in want:
             continue

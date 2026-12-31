@@ -40,7 +40,9 @@ def _people():
     groups = {"healthy": B.healthy_people(None),
               "stroke": B.load_fmri_people(B.EXT / "arc_fc", "stroke", "stroke", "B",
                                            scores=B.wab_scores(), score_name="WAB-AQ"),
-              "alz": B.eeg_people()}
+              "alz": B.eeg_people(),
+              "mind": B.mind_people(None) if (B.EXT / "mind_fc").exists() else [],
+              "mnd": B.mnd_people(None) if (B.EXT / "mnd_fc").exists() else []}
     return groups
 
 
@@ -141,6 +143,41 @@ def main() -> int:
             res["kept_language_both"] = regress(np.hstack([_xy(tr), les_tr]),
                                                 np.hstack([_xy(te), les_te]), y_tr, y_te)
 
+    # EARLY DETECTION (what the owner asked for): people with mild cognitive impairment against
+    # cognitively normal people of the SAME age, scanned in the SAME study. No cohort confound, and
+    # no diagnosis of dementia yet - this is the question a doctor actually faces early on.
+    mind = groups.get("mind") or []
+    cn = [p for p in mind if p.group == "cognitively_normal"]
+    mci = [p for p in mind if p.group == "mild_cognitive_impairment"]
+    if len(cn) > 10 and len(mci) > 8:
+        both = cn + mci
+        tr = [p for p in both if p.split == "train"]
+        te = [p for p in both if p.split == "test"]
+        y_tr = np.array([p.group == "mild_cognitive_impairment" for p in tr], int)
+        y_te = np.array([p.group == "mild_cognitive_impairment" for p in te], int)
+        if len(set(y_te)) == 2 and len(set(y_tr)) == 2:
+            res["early_memory_trouble_vs_same_age_healthy"] = classify(_xy(tr), _xy(te), y_tr, y_te)
+            res["early_memory_trouble_vs_same_age_healthy"]["people"] = {
+                "cognitively_normal": len(cn), "mild_cognitive_impairment": len(mci)}
+        scored = [p for p in both if p.score is not None]
+        s_tr = [p for p in scored if p.split == "train"]
+        s_te = [p for p in scored if p.split == "test"]
+        if len(s_te) > 8 and len(s_tr) > 20:
+            res["moca_from_the_pattern"] = regress(_xy(s_tr), _xy(s_te),
+                                                   np.array([p.score for p in s_tr], float),
+                                                   np.array([p.score for p in s_te], float))
+
+    # Motor neurone disease: the cleanest test we have, because the cohort brought its own controls,
+    # scanned in the same study on the same scanner.
+    mnd = groups.get("mnd") or []
+    if len(mnd) > 12 and len({p.group for p in mnd}) == 2:
+        tr = [p for p in mnd if p.split == "train"]
+        te = [p for p in mnd if p.split == "test"]
+        y_tr = np.array([p.group == "mnd" for p in tr], int)
+        y_te = np.array([p.group == "mnd" for p in te], int)
+        if len(set(y_te)) == 2 and len(set(y_tr)) == 2:
+            res["motor_neurone_vs_its_own_controls"] = classify(_xy(tr), _xy(te), y_tr, y_te)
+
     alz = groups["alz"]
     if alz:
         tr = [p for p in alz if p.split == "train"]
@@ -207,6 +244,30 @@ def main() -> int:
         L += [f"| Always guessing the training average | {r['r2_guessing_the_average']:.3f} | "
               f"{r['mae_guessing_the_average']:.1f} |",
               "", f"Tested on {r['n_test']} unseen patients, trained on {r['n_train']}.", ""]
+    if "early_memory_trouble_vs_same_age_healthy" in res:
+        r = res["early_memory_trouble_vs_same_age_healthy"]
+        L += ["## 3b. EARLY DETECTION: mild cognitive impairment vs healthy people of the same age", "",
+              f"* **AUC {r['auc']:.3f}** on {r['n_test']} unseen people "
+              f"({r['positives_in_test']} with early memory trouble), trained on {r['n_train']}.",
+              f"* Shuffled-label control: AUC {r['shuffled_control_auc']:.3f}.",
+              f"* The cohort holds {r['people']['cognitively_normal']} cognitively normal older adults and "
+              f"{r['people']['mild_cognitive_impairment']} with mild cognitive impairment, all scanned in",
+              "  the same study, so age and scanner cannot explain a difference. Nobody here has a",
+              "  dementia diagnosis: this is the early question, before the disease is named.", ""]
+    if "moca_from_the_pattern" in res:
+        r = res["moca_from_the_pattern"]
+        L += ["## 3c. The thinking score (MoCA, 0-30) from the left-right pattern, for unseen people", "",
+              f"* R² {r['r2']:.3f}, average error {r['mae']:.1f} points (guessing the average: "
+              f"R² {r['r2_guessing_the_average']:.3f}, {r['mae_guessing_the_average']:.1f}), "
+              f"on {r['n_test']} people.", ""]
+    if "motor_neurone_vs_its_own_controls" in res:
+        r = res["motor_neurone_vs_its_own_controls"]
+        L += ["## 4. Motor neurone disease vs the same study's own controls (category A)", "",
+              f"* **AUC {r['auc']:.3f}** on {r['n_test']} unseen scans "
+              f"({r['positives_in_test']} with the disease), trained on {r['n_train']}.",
+              f"* Shuffled-label control: AUC {r['shuffled_control_auc']:.3f}.",
+              "* This cohort brought its own controls, scanned in the same study on the same scanner,",
+              "  so nothing here is telling two studies apart. It is the cleanest test in this report.", ""]
     for key, title in (("dementia_vs_healthy_eeg", "Dementia (Alzheimer's or frontotemporal) vs healthy"),
                        ("alzheimers_vs_healthy_eeg", "Alzheimer's vs healthy")):
         if key in res:

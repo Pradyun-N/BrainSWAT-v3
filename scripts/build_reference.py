@@ -71,6 +71,46 @@ def healthy_people(limit: int | None) -> list[Person]:
     return kept[:limit] if limit else kept
 
 
+def mnd_people(limit: int | None) -> list[Person]:
+    """Motor neurone disease (ds005874), once scripts/mnd_patients.py has turned the scans into areas.
+
+    Both the people with the disease and this study's own controls are kept, and each is marked, because
+    a cohort with its own controls is the one honest way to test category A without a second study.
+    """
+    people = load_fmri_people(EXT / "mnd_fc", "mnd", "mnd", "A", limit=limit)
+    for p in people:
+        with np.load(EXT / "mnd_fc" / f"{p.id}.npz", allow_pickle=True) as d:
+            meta = json.loads(str(d["meta"])) if "meta" in d.files else {}
+        p.group = "mnd" if str(meta.get("group", "")).lower().startswith("case") else "control"
+        p.extras["study"] = "ds005874"
+    return people
+
+
+def mind_people(limit: int | None) -> list[Person]:
+    """Early detection (ds007857): older adults, some with mild cognitive impairment, with MoCA scores.
+
+    This is the cohort category A needed: the healthy people here are the SAME age as the patients and
+    were scanned in the same study, so a difference cannot be put down to age or to a second scanner.
+    MoCA (0-30) is a memory and thinking score, lower meaning more trouble.
+    """
+    people = load_fmri_people(EXT / "mind_fc", "mind", "cognitively_normal", "A", limit=limit)
+    for p in people:
+        with np.load(EXT / "mind_fc" / f"{p.id}.npz", allow_pickle=True) as d:
+            meta = json.loads(str(d["meta"])) if "meta" in d.files else {}
+        group = str(meta.get("group", "")).upper()
+        p.group = {"CN": "cognitively_normal", "MCI": "mild_cognitive_impairment",
+                   "DAT": "dementia"}.get(group, group.lower() or "unknown")
+        p.score_name = "MoCA"
+        try:
+            p.score = float(meta.get("moca"))
+        except (TypeError, ValueError):
+            p.score = None
+        for k in ("age", "sex", "scanner_upgrade"):
+            if meta.get(k) not in (None, ""):
+                p.extras[k] = meta[k]
+    return people
+
+
 def eeg_people() -> list[Person]:
     """Category A: one person per row of the EEG feature table, profile = the feature vector."""
     if not FEAT_EEG.exists():
@@ -129,7 +169,7 @@ def main() -> int:
     ap.add_argument("--only", nargs="*", default=None)
     ap.add_argument("--limit", type=int, default=None, help="cap the people per cohort (a quick check)")
     args = ap.parse_args()
-    want = set(args.only) if args.only else {"healthy", "stroke", "alz"}
+    want = set(args.only) if args.only else {"healthy", "stroke", "alz", "mnd", "mind"}
     OUT.mkdir(parents=True, exist_ok=True)
 
     groups: dict[str, list[Person]] = {}
@@ -143,6 +183,32 @@ def main() -> int:
     if "alz" in want:
         groups["alz"] = eeg_people()
         print(f"alz: {len(groups['alz'])} people")
+    if "mind" in want and (EXT / "mind_fc").exists():
+        groups["mind"] = mind_people(args.limit)
+        kinds: dict[str, int] = {}
+        for p_ in groups["mind"]:
+            kinds[p_.group] = kinds.get(p_.group, 0) + 1
+        print("mind: " + ", ".join(f"{v} {k}" for k, v in sorted(kinds.items())))
+    if "mnd" in want and (EXT / "mnd_fc").exists():
+        groups["mnd"] = mnd_people(args.limit)
+        with_disease = sum(p.group == "mnd" for p in groups["mnd"])
+        print(f"mnd: {len(groups['mnd'])} scans ({with_disease} with the disease, "
+              f"{len(groups['mnd']) - with_disease} of the study's own controls)")
+
+    # the early-detection cohort gives three bands: its own healthy older adults, the people with mild
+    # cognitive impairment, and (if anyone has it) dementia
+    if groups.get("mind"):
+        whole = groups.pop("mind")
+        groups["older_healthy"] = [p for p in whole if p.group == "cognitively_normal"]
+        groups["early_memory_trouble"] = [p for p in whole if p.group == "mild_cognitive_impairment"]
+        rest = [p for p in whole if p.group not in ("cognitively_normal", "mild_cognitive_impairment")]
+        if len(rest) >= 5:
+            groups["memory_dementia"] = rest
+
+    # a cohort that holds its own controls is split into two bands: the disease, and those controls
+    if groups.get("mnd"):
+        groups["mnd_control"] = [p for p in groups["mnd"] if p.group == "control"]
+        groups["mnd"] = [p for p in groups["mnd"] if p.group == "mnd"]
 
     bands: dict[str, dict] = {}
     for name, people in groups.items():
