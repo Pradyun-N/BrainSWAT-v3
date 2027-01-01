@@ -329,6 +329,103 @@ overall fit to 0.352: the model cannot currently match both at once. Both facts 
 
 ---
 
+## 6c. Compensation: what can and cannot be proved (2027-01-01)
+
+The owner asked for an AI model predicting how much the other hemisphere can help, and for proof
+that the healthy side can slow early Alzheimer's. The honest scope, and what was measured:
+
+`R3-COMP-1` **The proof asked for is not obtainable from any existing dataset.** No cohort observes
+the same patient both with and without compensation. "No compensation" and "enhanced compensation"
+are COUNTERFACTUALS: a calibrated model can estimate them, nothing can observe them. Everything
+below that is labelled a simulation is a model result, not a patient outcome. The word "proved" is
+not used anywhere in this project.
+
+`R3-COMP-2` **RESAMPLING CHANGED TWO OF OUR HEADLINE NUMBERS** (`results/reference/robustness.md`,
+`scripts/robustness.py`). Each accuracy in `accuracy.md` came from ONE train/test split. Re-run over
+60 person-level splits:
+
+| Test | People | Mean AUC | 95% range | Survives? |
+|---|---|---|---|---|
+| Stroke vs healthy (two studies) | 636 | 0.996 | 0.99-1.00 | yes, but confounded |
+| **Severity within stroke (no confound)** | 161 | **0.746** | 0.64-0.85 | **YES** |
+| **Alzheimer's vs healthy, EEG** | 65 | **0.879** | 0.77-0.99 | **YES** |
+| **Dementia vs healthy, EEG** | 88 | **0.853** | 0.73-0.97 | **YES** |
+| Early memory trouble vs same-age healthy | 112 | 0.634 | 0.50-0.80 | borderline |
+| Motor neurone vs its own controls | 55 | 0.539 | 0.32-0.80 | **NO** |
+
+The motor-neurone AUC of 0.771 in `accuracy.md` was ONE lucky split of 14 scans; over 60 splits the
+average is 0.539 and the range includes chance. **It must not be quoted as a finding.** The right
+statement is "55 people is too few to tell". Conversely the early-detection null softened slightly:
+0.592 on one split, 0.634 over 60, with the range starting at chance - weak, not certainly absent.
+The project's defensible claims are stroke severity and EEG-based dementia detection.
+
+`R3-COMP-3` **The across-the-midline prediction, on real scans only** (`prediction_mind.md`,
+`scripts/compensation_prediction.py`). The mentor's empirical question: does connectivity ACROSS the
+hemispheres predict cognition better than within-hemisphere damage alone? Model A holds no feature
+that crosses the midline; Model B adds the 180 twin values; Model T uses the across-midline
+information alone. On 114 people (50 MCI, 62 same-age normal) with MoCA scores, over 60
+person-level splits, no model beat guessing the average for MoCA, and none separated MCI from normal
+reliably. **Across-midline connectivity adds nothing here beyond damage alone.** Consistent with
+`R3-REF-9`: early Alzheimer's lands where the twins are least alike.
+
+`R3-COMP-4` The cohort is cross-sectional, one scan per person, so it CANNOT answer whether the
+other hemisphere slows decline, or buy-time questions. That needs repeat visits (ADNI or OASIS-3,
+both requiring a signed agreement: `R3-TODO-1`). This is now the main blocker on the owner's
+question, not compute.
+
+`R3-COMP-5` **The three-condition simulation, stroke-type damage** (`results/compensation/report.md`,
+2700 cases: 180 areas x 3 severities x 5 seeds, same damage, job, length and random noise in each
+condition; only what the other hemisphere may do changes).
+
+| Condition | Retained function | 95% interval |
+|---|---|---|
+| A no compensation (callosum cut) | 0.743 | 0.737-0.749 |
+| B natural compensation | 0.792 | 0.787-0.797 |
+| C enhanced compensation | 0.805 | 0.800-0.810 |
+
+support (B-A) +0.049 (+0.046 to +0.051); enhanced gain (C-B) +0.013 (+0.012 to +0.015).
+B above A is partly true BY CONSTRUCTION (the bridge adds input), so it is not the evidence.
+
+`R3-COMP-6` **THE GRADIENT TEST is the evidence, and it passed.** Does the support the model
+produces track the twin correlation MEASURED in 475 real people? The model was never fitted to make
+this happen, so it could have failed. Over 2700 cases: **r = +0.192**, against a shuffled-area
+control where 95% of shuffles stay within +/-0.038. Per area: L_V1 (twin 0.91) support +0.184,
+L_V2 (0.90) +0.189, L_V3 (0.88) +0.185, against L_IFJp (0.40) +0.025, L_IFJa (0.38) +0.016,
+L_PI (0.26) +0.016 - an eleven-fold difference between the most and least alike twins. The help the
+model gives is largest exactly where the two hemispheres are genuinely most alike in real people.
+(An earlier partial run showed r = -0.166: the cases ran in alphabetical area order, so the sample
+was biased. `scripts/compensation_experiment.py` now shuffles the case order.)
+
+`R3-COMP-7` **Alzheimer's-type damage, the owner's question** (`results/compensation/alzheimers/`,
+300 cases from the `configs/diseases/alzheimers.yaml` profile: tau seeded in the entorhinal areas of
+BOTH sides, left 1.0 and right 0.8, memory job, 180 days).
+
+| Condition | Helper side also ill (the real disease) | Helper side kept healthy (a what-if) |
+|---|---|---|
+| A no compensation | 0.305 | 0.305 |
+| B natural | 0.465 | 0.523 |
+| C enhanced | 0.593 | 0.605 |
+| support (B-A) | **+0.160** | **+0.218** |
+
+* **27% of the available support is lost because the hemisphere meant to help is itself becoming
+  ill.** This is the central difficulty of category A and it does not arise in category B: after a
+  stroke the other side is healthy, in Alzheimer's it is not.
+* **Support falls as the disease advances**: +0.174 at severity 0.30, +0.166 at 0.45, +0.159 at 0.60,
+  +0.153 at 0.75, +0.148 at 0.90. In the model, earlier means more function held - which is an
+  argument FOR early detection, from the simulation side.
+* Enhanced compensation adds far more in Alzheimer's (+0.127) than after a stroke (+0.013), because
+  much more of the network is still alive to recruit.
+
+`R3-COMP-8` **What none of this shows.** These are model results from a calibrated simulation, not
+patient outcomes. They do not show that stimulating a person would keep this much function, and
+nothing here says the disease was slowed, healed or cured. The empirical arm (`R3-COMP-3`) found no
+support for the idea in real MCI scans, and the detection arm (`R3-COMP-2`) found the twin pattern
+cannot spot early Alzheimer's reliably. **The simulation and the real data disagree**, and that
+disagreement is the honest headline: the mechanism behaves as the biology predicts inside the model,
+and is not yet visible in real early-Alzheimer's data.
+
+---
+
 ## 7. Still open
 
 `R3-TODO-1` Whether the owner will apply for OASIS-3 or ADNI (`R3-DATA-2`).

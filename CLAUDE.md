@@ -113,3 +113,22 @@ Two-hemisphere (left/right) brain model, simulated with AI, in Python.
 - GPU: `scripts/gpu_fit.py` runs on the AMD RX 6900 XT in `.venv-gpu` (torch-directml); `--check` must pass first.
   Refined settings go to `configs/hcp_refined.yaml`; `configs/hcp.yaml` is not overwritten.
 - Unattended runs: `scripts/run_long.py`, started by `scripts/start_long_run.ps1`. Report: `results/long_run/REPORT.md`.
+
+## Compensation experiments and honest reporting (2027-01-01)
+- The owner asked for an AI model that predicts how much the other hemisphere can help, and for
+  proof that the healthy side can slow early Alzheimer's. **That proof is not obtainable from any
+  existing dataset**: no cohort observes the same patient with compensation switched off. Conditions
+  "no compensation" and "enhanced compensation" are COUNTERFACTUALS. Label them as simulation
+  results, never as observed patient outcomes, and never write "proved".
+- `scripts/compensation_experiment.py` runs the three conditions (A none / B natural / C enhanced)
+  with the same damage, job, length and random noise. B > A is partly true BY CONSTRUCTION, so the
+  falsifiable test is **the gradient test**: does the support the model produces track the twin
+  correlation measured in 475 real people? Report that, not just "B beat A".
+- `scripts/compensation_prediction.py` asks the mentor's empirical question on real scans only:
+  does connectivity ACROSS the midline predict cognition better than within-hemisphere damage alone?
+  Model A must never contain a feature that crosses the midline, and both models must be compared at
+  the same per-area detail (180 twin features buried among 360 within features get swamped).
+- **`scripts/robustness.py` before quoting any accuracy.** One train/test split on a small cohort is
+  often luck: the motor-neurone AUC was 0.771 on one split and 0.539 (95% range 0.32-0.80) over 60.
+  Quote the mean and the 95% range over repeated person-level splits, and call a result with 0.5
+  inside its range "too few people to tell".
