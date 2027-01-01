@@ -282,6 +282,53 @@ healthy people, 37% of measured area pairs below the healthy band, 9th percentil
 
 ---
 
+## 6b. What the held-out tests showed (2026-12-31)
+
+All numbers are on people the model never saw, each beside a control.
+Full report: `results/reference/accuracy.md` (git-ignored, rebuild with
+`scripts/build_reference.py` then `scripts/evaluate_reference.py`).
+
+`R3-REF-9` **How alike are the left-right twins?** Measured on 475 healthy controls: mean twin
+r = 0.633 (median 0.63, 10th-90th percentile 0.48-0.77), all 180 pairs measured. The similarity is
+NOT uniform, and the gradient is the project's central finding:
+
+| Most alike | r | Least alike | r |
+|---|---|---|---|
+| V1 (primary vision) | 0.91 | PI (insula) | 0.26 |
+| V2 | 0.90 | IFJa (frontal) | 0.38 |
+| V3 | 0.88 | IFJp (frontal) | 0.40 |
+| POS1 | 0.88 | OFC (orbitofrontal) | 0.41 |
+| Area 4 (primary motor) | 0.88 | LIPd | 0.42 |
+
+Primary sensory and motor areas are near-identical twins; frontal and association areas are not.
+This PREDICTS where the other hemisphere can and cannot help.
+
+`R3-REF-10` **The gradient's prediction held on three diseases.**
+
+| Disease | Where it lands | Twin r there | Held-out result | Chance control |
+|---|---|---|---|---|
+| Motor neurone (ds005874, own controls) | primary motor | 0.88 | **AUC 0.771** | 0.483 |
+| Stroke severity (within ARC, no confound) | motor / language | high | **AUC 0.716** | 0.470 |
+| Early Alzheimer's (MCI vs same-age healthy) | frontal association | 0.26-0.41 | AUC 0.592 (null) | 0.486 |
+
+`R3-REF-11` **NEGATIVE RESULT, to be reported and not buried.** The left-right twin correlation in
+resting fMRI does NOT detect Alzheimer's-type disease early. On 50 MCI and 62 cognitively normal
+older adults from ds007857, scanned in the same study (so age and scanner cannot explain it):
+AUC 0.592 against a shuffled-label control of 0.486. Predicting MoCA from the twin pattern gives
+R2 -0.185, worse than guessing the average (-0.198). Category A's DETECTION claim therefore rests on
+EEG (dementia AUC 0.893, Alzheimer's 0.836, MMSE R2 0.292), not on fMRI twin correlation.
+This null is consistent with `R3-REF-9`: early Alzheimer's lands where the twins are least alike.
+
+`R3-REF-12` **The simulation does not beat the raw wiring map.** The graphics-card fit (768,000
+settings, AMD RX 6900 XT, `results/gpu_fit/summary.md`) chose "fibres only, left/right settings",
+scoring 0.390 on held-out scanning sites. The plain fibre map with no simulation scores 0.401.
+The shuffled-wiring control collapses to 0.120, and `mirror` is pinned at 0.000 in every repeat, so
+the real wiring matters and the hemispheres are genuinely not mirror copies. But adding the twin
+link reproduces the real twin correlation (0.63-0.75 against the measured 0.66) while LOWERING the
+overall fit to 0.352: the model cannot currently match both at once. Both facts go in the write-up.
+
+---
+
 ## 7. Still open
 
 `R3-TODO-1` Whether the owner will apply for OASIS-3 or ADNI (`R3-DATA-2`).
