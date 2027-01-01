@@ -440,6 +440,27 @@ counted as the whole run, which COMPRESSES the differences at the lower levels (
 true waits); and this is simulated memory-job strength, not a patient's measured cognition. It is not
 a claim that a person would keep their memory for four more weeks.
 
+`R3-COMP-10` **Time bought after stroke-type damage, for comparison with `R3-COMP-9`** (2700 cases,
+re-run with the same timing measure):
+
+| Level kept | A none | B natural | C enhanced | Bought by B |
+|---|---|---|---|---|
+| 0.8 | 6.9 | 7.3 | 7.2 | +0.3 weeks |
+| 0.7 | 9.1 | 10.8 | 11.7 | +1.7 |
+| 0.6 | 13.1 | 14.3 | 14.7 | +1.1 |
+| 0.5 | 14.1 | 15.9 | 15.8 | +1.8 |
+
+The other hemisphere buys far LESS time after stroke-type damage (+0.3 to +1.8 weeks) than with the
+Alzheimer's profile (+3.2 to +4.3), and pushing it harder adds almost nothing. The reason is in the
+model's structure: a stroke destroys one area and its neighbours outright, so there is little left to
+recruit, while tau spreads slowly through a network that is still largely alive. Retained FUNCTION
+still ends far higher after a stroke (0.792 against 0.465): the stroke patient keeps more, but the
+other side is not what is keeping it.
+
+`R3-COMP-11` **The gradient test reproduced exactly.** The 2700-case stroke experiment was run twice,
+on different days with different random seeds for the case order: r = +0.192 both times. This was not
+planned as a replication, but it is one.
+
 ---
 
 ## 7. Still open
