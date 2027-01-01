@@ -112,6 +112,9 @@ def one(case: tuple) -> dict:
         up = variant(patient_config(base, deep_merge(care, enhanced(target)), patient), seed=int(seed))
         c, _ = run_patient(up, healthy_reference(up))                        # C enhanced
 
+        for name, res in (("none", a), ("natural", b), ("enhanced", c)):
+            for t in THRESHOLDS:
+                row[f"weeks_above_{t}_{name}"] = weeks_above(res["weekly_function"], t)
         row.update(
             job=cfg["therapy"]["function"],
             retained_none=a["final_function"],
@@ -124,6 +127,17 @@ def one(case: tuple) -> dict:
     except Exception as e:  # noqa: BLE001 - record and keep going
         row["error"] = f"{type(e).__name__}: {e}"
     return row
+
+
+THRESHOLDS = (0.8, 0.7, 0.6, 0.5)
+
+
+def weeks_above(weekly: list[float], threshold: float) -> float:
+    """How many WEEKS the job stayed at or above `threshold` before first falling below it.
+    If it never falls below, the whole run is returned (a floor, not the true answer)."""
+    w = np.asarray(weekly, float)
+    below = np.flatnonzero(w < threshold)
+    return float(below[0]) if len(below) else float(len(w))
 
 
 def boot(x: np.ndarray, n: int = 4000, seed: int = 0) -> tuple[float, float, float]:
@@ -184,6 +198,22 @@ def report(rows: list[dict], twin: dict[str, float]) -> str:
     L += ["An interval that does not cross 0 means the difference is consistent across cases.",
           "B above A is partly true BY CONSTRUCTION: the bridge adds input to a damaged area.",
           "The test below is the one that can fail.", ""]
+
+    L += ["## How much TIME does the help buy?", "",
+          "Weeks the job stayed at or above a level before first dropping below it. The difference",
+          "is the time the other hemisphere buys in the model. A run that never drops below a level",
+          "counts as the whole run, so these are floors, not the true wait.", "",
+          "| Level | A none | B natural | C enhanced | B - A (weeks bought) |", "|---|---|---|---|---|"]
+    for t in THRESHOLDS:
+        vals = {}
+        for name in ("none", "natural", "enhanced"):
+            key = f"weeks_above_{t}_{name}"
+            vals[name] = float(np.mean([r[key] for r in ok if key in r])) if ok else float("nan")
+        bought, lo, hi = boot([r[f"weeks_above_{t}_natural"] - r[f"weeks_above_{t}_none"]
+                               for r in ok if f"weeks_above_{t}_none" in r])
+        L.append(f"| {t:.1f} | {vals['none']:.1f} | {vals['natural']:.1f} | {vals['enhanced']:.1f} | "
+                 f"**{bought:+.1f}** ({lo:+.1f} to {hi:+.1f}) |")
+    L.append("")
 
     g = gradient_test(ok, twin)
     L += ["## THE GRADIENT TEST (this one can fail)", ""]

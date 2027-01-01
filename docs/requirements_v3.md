@@ -424,6 +424,22 @@ cannot spot early Alzheimer's reliably. **The simulation and the real data disag
 disagreement is the honest headline: the mechanism behaves as the biology predicts inside the model,
 and is not yet visible in real early-Alzheimer's data.
 
+`R3-COMP-9` **"By what time?" - how much time the help buys** (Alzheimer's profile, 180-day runs,
+26 weeks). Weeks the memory job stayed at or above a level before first dropping below it:
+
+| Level kept | A none | B natural | C enhanced | Bought by B | Bought by C |
+|---|---|---|---|---|---|
+| 0.8 | 12.3 | 16.6 | 19.9 | **+4.3 weeks** | **+7.6 weeks** |
+| 0.7 | 15.6 | 19.5 | 21.9 | +3.9 | +6.3 |
+| 0.6 | 18.0 | 21.2 | 23.8 | +3.2 | +5.8 |
+| 0.5 | 19.8 | 23.4 | 25.0 | +3.6 | +5.2 |
+
+So in the model the other hemisphere buys roughly **3-4 weeks** out of 26, and pushing it harder buys
+**5-8 weeks**. Two cautions: the run ends at 26 weeks, so runs that never drop below a level are
+counted as the whole run, which COMPRESSES the differences at the lower levels (they are floors, not
+true waits); and this is simulated memory-job strength, not a patient's measured cognition. It is not
+a claim that a person would keep their memory for four more weeks.
+
 ---
 
 ## 7. Still open
